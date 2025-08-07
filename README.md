@@ -77,3 +77,19 @@ root/
 ## License
 
 MIT
+
+---
+
+## Roadmap / Next steps
+
+- Authentication (login/signup)
+- User profiles
+- Personalized Watch list
+- Continue watching / Resume playback
+- Ratings & reviews
+- Admin dashboard
+- Multi-user support
+- Improved search & filtering
+- Mobile/responsive enhancements
+- Subtitles & audio tracks
+- Integration with additional media servers
