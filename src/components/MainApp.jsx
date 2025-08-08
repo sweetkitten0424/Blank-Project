@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from "react";
+import React, { useEffect, useState, useMemo, useCallback } from "react";
 import Sidebar from "./Sidebar";
 import PlayerBar from "./PlayerBar";
 import { MainAppContext } from "./context";
@@ -9,16 +9,101 @@ export default function MainApp() {
   const [selectedPlaylistId, setSelectedPlaylistId] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-
-  // New state for tracks
   const [tracks, setTracks] = useState([]);
   const [tracksLoading, setTracksLoading] = useState(false);
   const [tracksError, setTracksError] = useState("");
+
+  // Web Playback SDK state
+  const [player, setPlayer] = useState(null);
+  const [deviceId, setDeviceId] = useState("");
+  const [currentTrack, setCurrentTrack] = useState(null);
+  const [isPaused, setIsPaused] = useState(true);
+  const [position, setPosition] = useState(0);
+  const [playerReady, setPlayerReady] = useState(false);
 
   const accessToken = useMemo(
     () => localStorage.getItem("spotify_access_token"),
     []
   );
+
+  // Dynamically load the Spotify Web Playback SDK script (only once)
+  useEffect(() => {
+    if (!window.Spotify) {
+      const script = document.createElement("script");
+      script.src = "https://sdk.scdn.co/spotify-player.js";
+      script.async = true;
+      document.body.appendChild(script);
+    }
+  }, []);
+
+  // Initialize Spotify Web Playback SDK
+  useEffect(() => {
+    if (!accessToken) return;
+
+    // Wait for the global Spotify object to be ready
+    const interval = setInterval(() => {
+      if (window.Spotify && window.Spotify.Player && !player) {
+        clearInterval(interval);
+        const spotifyPlayer = new window.Spotify.Player({
+          name: "Spotify Clone Player",
+          getOAuthToken: cb => cb(accessToken),
+          volume: 0.7,
+        });
+        setPlayer(spotifyPlayer);
+
+        spotifyPlayer.addListener("ready", ({ device_id }) => {
+          setDeviceId(device_id);
+          setPlayerReady(true);
+
+          // Transfer playback to our device
+          fetch("https://api.spotify.com/v1/me/player", {
+            method: "PUT",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${accessToken}`,
+            },
+            body: JSON.stringify({ device_ids: [device_id], play: false }),
+          }).catch((e) => {
+            // not fatal for UI
+            console.error("Failed to transfer playback:", e);
+          });
+        });
+
+        spotifyPlayer.addListener("not_ready", ({ device_id }) => {
+          if (deviceId === device_id) setPlayerReady(false);
+        });
+
+        spotifyPlayer.addListener("player_state_changed", (state) => {
+          if (!state) return;
+          setIsPaused(state.paused);
+          setPosition(state.position);
+
+          if (state.track_window && state.track_window.current_track) {
+            setCurrentTrack(state.track_window.current_track);
+          } else {
+            setCurrentTrack(null);
+          }
+        });
+
+        spotifyPlayer.addListener("initialization_error", ({ message }) => {
+          setError("Player initialization error: " + message);
+        });
+        spotifyPlayer.addListener("authentication_error", ({ message }) => {
+          setError("Player authentication error: " + message);
+        });
+        spotifyPlayer.addListener("account_error", ({ message }) => {
+          setError("Player account error: " + message);
+        });
+
+        spotifyPlayer.connect().catch((e) => {
+          setError("Could not connect to Spotify Player. " + e.message);
+        });
+      }
+    }, 400);
+
+    return () => clearInterval(interval);
+    // eslint-disable-next-line
+  }, [accessToken, player]);
 
   // Fetch user profile on mount
   useEffect(() => {
@@ -87,6 +172,29 @@ export default function MainApp() {
     fetchTracks();
   }, [selectedPlaylistId, accessToken]);
 
+  // Play track on row click
+  const handleTrackPlay = useCallback(
+    async (trackUri) => {
+      if (!deviceId || !accessToken) return;
+      try {
+        await fetch(`https://api.spotify.com/v1/me/player/play?device_id=${deviceId}`, {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${accessToken}`,
+          },
+          body: JSON.stringify({ uris: [trackUri] }),
+        });
+      } catch (e) {
+        // No need to surface in UI, playback may not be available for all accounts
+        // but log for debug.
+        // eslint-disable-next-line
+        console.error(e);
+      }
+    },
+    [deviceId, accessToken]
+  );
+
   const contextValue = useMemo(
     () => ({
       accessToken,
@@ -95,8 +203,31 @@ export default function MainApp() {
       setPlaylists,
       selectedPlaylistId,
       setSelectedPlaylistId,
+      player,
+      setPlayer,
+      deviceId,
+      setDeviceId,
+      currentTrack,
+      setCurrentTrack,
+      isPaused,
+      setIsPaused,
+      position,
+      setPosition,
+      playerReady,
+      setPlayerReady,
     }),
-    [accessToken, userProfile, playlists, selectedPlaylistId]
+    [
+      accessToken,
+      userProfile,
+      playlists,
+      selectedPlaylistId,
+      player,
+      deviceId,
+      currentTrack,
+      isPaused,
+      position,
+      playerReady,
+    ]
   );
 
   if (loading) {
@@ -177,7 +308,8 @@ export default function MainApp() {
                               return (
                                 <tr
                                   key={track.id || idx}
-                                  className="border-b border-gray-800 hover:bg-gray-800 transition"
+                                  className="border-b border-gray-800 hover:bg-gray-800 transition cursor-pointer"
+                                  onClick={() => handleTrackPlay(track.uri)}
                                 >
                                   <td className="px-2 py-3 text-gray-400 text-sm">{idx + 1}</td>
                                   <td className="px-2 py-3 flex items-center gap-3">
@@ -211,7 +343,7 @@ export default function MainApp() {
             )}
           </main>
         </div>
-        <PlayerBar />
+        {playerReady && <PlayerBar />}
       </div>
     </MainAppContext.Provider>
   );

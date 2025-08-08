@@ -7,4 +7,17 @@ export const MainAppContext = createContext({
   setPlaylists: () => {},
   selectedPlaylistId: "",
   setSelectedPlaylistId: () => {},
+  // Playback state
+  player: null,
+  setPlayer: () => {},
+  deviceId: "",
+  setDeviceId: () => {},
+  currentTrack: null,
+  setCurrentTrack: () => {},
+  isPaused: true,
+  setIsPaused: () => {},
+  position: 0,
+  setPosition: () => {},
+  playerReady: false,
+  setPlayerReady: () => {},
 });
