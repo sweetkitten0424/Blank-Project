@@ -1,6 +1,6 @@
 import { useRouter } from "next/router";
 import { useEffect, useState } from "react";
-import axios from "@utils/api";
+import api from "@utils/api";
 import LoadingSpinner from "@components/LoadingSpinner";
 import Nav from "@components/Nav";
 
@@ -26,9 +26,9 @@ export default function WatchPage() {
     if (!ratingKey) return;
     async function fetchMeta() {
       setLoading(true);
-      const { data } = await axios.get<MediaItem>(`/api/items/${ratingKey}`);
+      const { data } = await api.get<MediaItem>(`/api/items/${ratingKey}`);
       setMeta(data);
-      const { data: streamData } = await axios.get<{ url: string }>(
+      const { data: streamData } = await api.get<{ url: string }>(
         `/api/items/${ratingKey}/stream`
       );
       setStreamUrl(streamData.url);
