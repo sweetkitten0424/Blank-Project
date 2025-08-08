@@ -26,11 +26,12 @@ export default function WatchPage() {
     if (!ratingKey) return;
     async function fetchMeta() {
       setLoading(true);
-      const { data } = await api.get<MediaItem>(`/items/${ratingKey}`);
+      const res = await api.get(`/items/${ratingKey}`);
+      const data: MediaItem = res.data;
       setMeta(data);
 
-      const streamRes = await api.get(`/items/${ratingKey}/stream`);
-      const streamData: { url: string } = streamRes.data;
+      const resStream = await api.get(`/items/${ratingKey}/stream`);
+      const streamData: { url: string } = resStream.data;
       setStreamUrl(streamData.url);
 
       setLoading(false);
