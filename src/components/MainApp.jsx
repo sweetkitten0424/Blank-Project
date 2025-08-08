@@ -10,6 +10,11 @@ export default function MainApp() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  // New state for tracks
+  const [tracks, setTracks] = useState([]);
+  const [tracksLoading, setTracksLoading] = useState(false);
+  const [tracksError, setTracksError] = useState("");
+
   const accessToken = useMemo(
     () => localStorage.getItem("spotify_access_token"),
     []
@@ -47,19 +52,52 @@ export default function MainApp() {
     fetchProfile();
   }, [accessToken]);
 
-  const contextValue = useMemo(() => ({
-    accessToken,
-    userProfile,
-    playlists,
-    setPlaylists,
-    selectedPlaylistId,
-    setSelectedPlaylistId,
-  }), [
-    accessToken,
-    userProfile,
-    playlists,
-    selectedPlaylistId,
-  ]);
+  // Fetch tracks when selectedPlaylistId changes
+  useEffect(() => {
+    if (!selectedPlaylistId) {
+      setTracks([]);
+      setTracksError("");
+      setTracksLoading(false);
+      return;
+    }
+    async function fetchTracks() {
+      setTracksLoading(true);
+      setTracksError("");
+      try {
+        const res = await fetch(
+          `https://api.spotify.com/v1/playlists/${selectedPlaylistId}/tracks?limit=100`,
+          {
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+            },
+          }
+        );
+        if (!res.ok) {
+          throw new Error("Failed to fetch playlist tracks");
+        }
+        const data = await res.json();
+        setTracks(data.items || []);
+        setTracksLoading(false);
+      } catch (err) {
+        setTracksError("Could not load playlist tracks.");
+        setTracks([]);
+        setTracksLoading(false);
+      }
+    }
+    fetchTracks();
+  }, [selectedPlaylistId, accessToken]);
+
+  const contextValue = useMemo(
+    () => ({
+      accessToken,
+      userProfile,
+      playlists,
+      setPlaylists,
+      selectedPlaylistId,
+      setSelectedPlaylistId,
+    }),
+    [accessToken, userProfile, playlists, selectedPlaylistId]
+  );
 
   if (loading) {
     return (
@@ -101,10 +139,74 @@ export default function MainApp() {
                 </p>
               </div>
             ) : (
-              <div className="flex flex-col items-center justify-center h-full text-white">
-                {/* Placeholder for playlist tracks (future extension) */}
-                <h2 className="text-2xl font-bold mb-2">Playlist Selected</h2>
-                <p className="text-gray-400">Coming soon: Track list for this playlist.</p>
+              <div className="flex flex-col items-center w-full text-white">
+                <h2 className="text-2xl font-bold mb-5 text-left w-full max-w-3xl">
+                  Playlist Tracks
+                </h2>
+                {tracksLoading && (
+                  <div className="w-full text-center text-gray-400 py-8 animate-pulse">
+                    Loading tracks...
+                  </div>
+                )}
+                {tracksError && (
+                  <div className="w-full text-center text-red-400 py-8">
+                    {tracksError}
+                  </div>
+                )}
+                {!tracksLoading && !tracksError && (
+                  <div className="w-full max-w-3xl">
+                    {tracks.length === 0 ? (
+                      <div className="text-gray-500 py-4 text-center">
+                        No tracks in this playlist.
+                      </div>
+                    ) : (
+                      <div className="overflow-y-auto max-h-[60vh]">
+                        <table className="min-w-full text-left">
+                          <thead>
+                            <tr className="border-b border-gray-700 sticky top-0 bg-gray-900">
+                              <th className="px-2 py-2 text-gray-400 font-semibold w-8">#</th>
+                              <th className="px-2 py-2 text-gray-400 font-semibold">Title</th>
+                              <th className="px-2 py-2 text-gray-400 font-semibold">Artist</th>
+                              <th className="px-2 py-2 text-gray-400 font-semibold">Album</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {tracks.map((item, idx) => {
+                              const track = item.track;
+                              if (!track) return null;
+                              return (
+                                <tr
+                                  key={track.id || idx}
+                                  className="border-b border-gray-800 hover:bg-gray-800 transition"
+                                >
+                                  <td className="px-2 py-3 text-gray-400 text-sm">{idx + 1}</td>
+                                  <td className="px-2 py-3 flex items-center gap-3">
+                                    {track.album?.images?.[2]?.url ? (
+                                      <img
+                                        src={track.album.images[2].url}
+                                        alt=""
+                                        className="w-10 h-10 rounded shadow"
+                                      />
+                                    ) : (
+                                      <div className="w-10 h-10 bg-gray-700 rounded" />
+                                    )}
+                                    <span className="font-semibold truncate">{track.name}</span>
+                                  </td>
+                                  <td className="px-2 py-3 text-gray-300 text-sm">
+                                    {track.artists.map((artist) => artist.name).join(", ")}
+                                  </td>
+                                  <td className="px-2 py-3 text-gray-400 text-sm truncate max-w-xs">
+                                    {track.album?.name}
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             )}
           </main>
