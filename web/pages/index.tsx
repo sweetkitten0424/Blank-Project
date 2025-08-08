@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import api from "@utils/api";
+import api from "../utils/api";
 import Row from "@components/Row";
 import Nav from "@components/Nav";
 import HeroBanner from "@components/HeroBanner";

@@ -1,6 +1,6 @@
 import { useRouter } from "next/router";
 import { useEffect, useState } from "react";
-import api from "@utils/api";
+import api from "../../utils/api";
 import LoadingSpinner from "@components/LoadingSpinner";
 import Nav from "@components/Nav";
 
