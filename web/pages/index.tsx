@@ -31,20 +31,20 @@ export default function Home() {
   useEffect(() => {
     async function fetchSections() {
       setLoading(true);
-      const { data: secs } = await axios.get<Section[]>("/sections");
+      const { data: secs } = await axios.get<Section[]>("/api/sections");
       setSections(secs);
 
       const moviesSection = secs.find((s) => s.type === "movie");
       const showsSection = secs.find((s) => s.type === "show");
       if (moviesSection) {
         const { data } = await axios.get<MediaItem[]>(
-          `/sections/${moviesSection.key}/items`
+          `/api/sections/${moviesSection.key}/items`
         );
         setMovies(data.slice(0, 18));
       }
       if (showsSection) {
         const { data } = await axios.get<MediaItem[]>(
-          `/sections/${showsSection.key}/items`
+          `/api/sections/${showsSection.key}/items`
         );
         setShows(data.slice(0, 18));
       }
