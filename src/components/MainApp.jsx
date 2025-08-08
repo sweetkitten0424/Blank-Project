@@ -1,12 +1,22 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useMemo } from "react";
+import Sidebar from "./Sidebar";
+import PlayerBar from "./PlayerBar";
+import { MainAppContext } from "./context";
 
 export default function MainApp() {
-  const [profile, setProfile] = useState(null);
+  const [userProfile, setUserProfile] = useState(null);
+  const [playlists, setPlaylists] = useState([]);
+  const [selectedPlaylistId, setSelectedPlaylistId] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const accessToken = useMemo(
+    () => localStorage.getItem("spotify_access_token"),
+    []
+  );
+
+  // Fetch user profile on mount
   useEffect(() => {
-    const accessToken = localStorage.getItem("spotify_access_token");
     if (!accessToken) {
       setError("No access token found. Please log in.");
       setLoading(false);
@@ -25,7 +35,7 @@ export default function MainApp() {
           throw new Error(`Spotify API error: ${res.statusText}`);
         }
         const data = await res.json();
-        setProfile(data);
+        setUserProfile(data);
         setLoading(false);
       } catch (err) {
         console.error(err);
@@ -35,7 +45,21 @@ export default function MainApp() {
     }
 
     fetchProfile();
-  }, []);
+  }, [accessToken]);
+
+  const contextValue = useMemo(() => ({
+    accessToken,
+    userProfile,
+    playlists,
+    setPlaylists,
+    selectedPlaylistId,
+    setSelectedPlaylistId,
+  }), [
+    accessToken,
+    userProfile,
+    playlists,
+    selectedPlaylistId,
+  ]);
 
   if (loading) {
     return (
@@ -61,30 +85,32 @@ export default function MainApp() {
   }
 
   return (
-    <div className="min-h-screen bg-black flex flex-col items-center justify-center text-white">
-      <div className="bg-spotify-gray rounded-2xl shadow-lg p-8 flex flex-col items-center">
-        {profile?.images?.[0]?.url && (
-          <img
-            src={profile.images[0].url}
-            alt="Profile"
-            className="w-32 h-32 rounded-full mb-6 border-4 border-spotify-green shadow"
-          />
-        )}
-        <h1 className="text-3xl font-bold mb-2">{profile?.display_name || "User"}</h1>
-        <div className="text-spotify-green mb-1">{profile?.email}</div>
-        <div className="text-gray-400">{profile?.country}</div>
-        <div className="mt-8">
-          <button
-            className="px-8 py-3 rounded-full bg-spotify-green text-black font-bold shadow hover:scale-105 transition"
-            onClick={() => {
-              localStorage.clear();
-              window.location = "/";
-            }}
-          >
-            Log out
-          </button>
+    <MainAppContext.Provider value={contextValue}>
+      <div className="h-screen w-full bg-black flex flex-col">
+        {/* Main layout: Sidebar, Main content area */}
+        <div className="flex flex-1 overflow-hidden">
+          <Sidebar />
+          <main className="flex-1 bg-gradient-to-b from-gray-900 to-black p-10 overflow-auto relative">
+            {!selectedPlaylistId ? (
+              <div className="flex flex-col items-center justify-center h-full text-center">
+                <h2 className="text-3xl font-bold text-white mb-3">
+                  Select a playlist to view tracks.
+                </h2>
+                <p className="text-gray-400">
+                  Your playlists will appear in the sidebar.
+                </p>
+              </div>
+            ) : (
+              <div className="flex flex-col items-center justify-center h-full text-white">
+                {/* Placeholder for playlist tracks (future extension) */}
+                <h2 className="text-2xl font-bold mb-2">Playlist Selected</h2>
+                <p className="text-gray-400">Coming soon: Track list for this playlist.</p>
+              </div>
+            )}
+          </main>
         </div>
+        <PlayerBar />
       </div>
-    </div>
+    </MainAppContext.Provider>
   );
 }
