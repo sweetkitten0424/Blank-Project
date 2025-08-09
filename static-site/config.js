@@ -1,12 +1,13 @@
 /**
- * Configure your Plex server connection here:
- * 
- * - PLEX_HOST: the IP or hostname of your Plex server (no protocol)
- * - PLEX_PORT: usually 32400
- * - PLEX_TOKEN: your X-Plex-Token string
+ * Hard-coded movie list for demo purposes.
+ * Each movie has: title, poster, embedUrl, releaseDate (YYYY-MM-DD)
  */
-const CONFIG = {
-  PLEX_HOST: "", // e.g. "192.168.1.10"
-  PLEX_PORT: "32400",
-  PLEX_TOKEN: "" // Get this from your Plex web app (see README)
-};
+const MOVIES = [
+  {
+    title: 'Sample Movie',
+    poster: 'assets/sample.jpg',
+    embedUrl: 'https://vidsrc.xyz/embed/tv/tt3559124/',
+    releaseDate: '2022-01-01'
+  }
+  // Add more movie objects here.
+];
