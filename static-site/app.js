@@ -64,19 +64,11 @@ function getPosterUrl(thumb) {
   return `http://${CONFIG.PLEX_HOST}:${CONFIG.PLEX_PORT}${thumb}?X-Plex-Token=${CONFIG.PLEX_TOKEN}`;
 }
 
-function getStreamUrl(ratingKey, callback) {
-  // Fetch metadata, find the first Media/Part, build direct stream URL
-  fetchMetadata(ratingKey).then(async meta => {
-    const url = plexApiUrl(`/library/metadata/${ratingKey}`);
-    const res = await fetch(url);
-    const xml = await res.text();
-    const parser = new DOMParser();
-    const doc = parser.parseFromString(xml, "application/xml");
-    const part = doc.querySelector("Part");
-    if (!part) return callback(null);
-    const partKey = part.getAttribute("key");
-    callback(`http://${CONFIG.PLEX_HOST}:${CONFIG.PLEX_PORT}${partKey}?X-Plex-Token=${CONFIG.PLEX_TOKEN}`);
-  });
+function getHlsStreamUrl(ratingKey) {
+  return `http://${CONFIG.PLEX_HOST}:${CONFIG.PLEX_PORT}/video/:/transcode/universal/start.m3u8`
+       + `?path=/library/metadata/${ratingKey}`
+       + `&mediaIndex=0&partIndex=0&protocol=hls&fastSeek=1`
+       + `&X-Plex-Token=${CONFIG.PLEX_TOKEN}`;
 }
 
 // UI helpers
