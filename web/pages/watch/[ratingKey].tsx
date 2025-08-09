@@ -1,8 +1,9 @@
 import { useRouter } from "next/router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import api from "../../utils/api";
 import LoadingSpinner from "@components/LoadingSpinner";
 import Nav from "@components/Nav";
+import videojs, { VideoJsPlayer } from "video.js";
 
 type MediaItem = {
   ratingKey: string;
@@ -21,6 +22,8 @@ export default function WatchPage() {
   const [meta, setMeta] = useState<MediaItem | null>(null);
   const [streamUrl, setStreamUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const videoNode = useRef<HTMLVideoElement>(null);
+  const playerRef = useRef<VideoJsPlayer | null>(null);
 
   useEffect(() => {
     if (!ratingKey) return;
@@ -38,6 +41,33 @@ export default function WatchPage() {
     }
     fetchMeta();
   }, [ratingKey]);
+
+  useEffect(() => {
+    if (videoNode.current && streamUrl) {
+      if (playerRef.current) {
+        playerRef.current.dispose();
+        playerRef.current = null;
+      }
+      playerRef.current = videojs(videoNode.current, {
+        controls: true,
+        autoplay: true,
+        sources: [
+          {
+            src: streamUrl,
+            type: "video/mp4"
+          }
+        ],
+        poster: meta?.thumb ? `/api/img?path=${encodeURIComponent(meta.thumb)}` : "/fallback.jpg"
+      });
+    }
+    return () => {
+      if (playerRef.current) {
+        playerRef.current.dispose();
+        playerRef.current = null;
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [streamUrl]);
 
   if (loading || !meta) {
     return (
@@ -58,11 +88,10 @@ export default function WatchPage() {
         <div className="bg-black rounded-lg shadow-xl overflow-hidden">
           {streamUrl ? (
             <video
-              src={streamUrl}
-              controls
-              autoPlay
-              className="w-full h-[420px] bg-black"
-              poster={meta.thumb ? `/api/img?path=${encodeURIComponent(meta.thumb)}` : "/fallback.jpg"}
+              ref={videoNode}
+              className="video-js vjs-big-play-centered w-full h-[420px] bg-black"
+              playsInline
+              data-setup="{}"
             />
           ) : (
             <div className="p-10 text-center text-white text-lg">
