@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>PlexNetflix – Your Plex, Netflix-style</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- Video.js CSS -->
+  <link href="https://vjs.zencdn.net/8.10.0/video-js.css" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <link rel="icon" href="assets/fallback.jpg" />
+</head>
+<body>
+  <header class="nav">
+    <div class="nav-content">
+      <span class="logo"><span class="logo-n">N</span>PlexNetflix</span>
+      <nav>
+        <a href="index.html">Home</a>
+        <a href="#" class="disabled">My List</a>
+        <a href="https://support.plex.tv/articles/204059436-finding-an-authentication-token-x-plex-token/" target="_blank">Help</a>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <section id="hero"></section>
+    <div id="rows"></div>
+    <div id="loading" class="loading"><span>Loading...</span></div>
+  </main>
+  <!-- Overlay for watch trailer/stream -->
+  <div id="overlay" class="overlay" style="display:none"></div>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
