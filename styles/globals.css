@@ -1,0 +1,45 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Netflix Sans fallback */
+@font-face {
+  font-family: 'Netflix Sans';
+  src: local('Netflix Sans'), local('Helvetica Neue'), local('Arial'), local('sans-serif');
+  font-display: swap;
+}
+html {
+  font-family: 'Netflix Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  background: #141414;
+  color: #fff;
+  scroll-behavior: smooth;
+}
+
+/* Red accent as CSS variable */
+:root {
+  --netflix-red: #e50914;
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 10px;
+  background: #181818;
+}
+::-webkit-scrollbar-thumb {
+  background: #222;
+  border-radius: 8px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #e50914;
+}
+
+/* Selection */
+::selection {
+  background: #e50914;
+  color: #fff;
+}
+
+/* Utility font class */
+.font-netflix {
+  font-family: 'Netflix Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+}
