@@ -15,13 +15,47 @@ type Embed = {
   createdAt?: string;
 };
 
+type HeroItem = {
+  id: string;
+  title: string;
+  thumb: string;
+  ratingKey: string;
+  vidSrcUrl: string;
+  mediaType: "movie" | "tv";
+};
+
+type MediaItem = {
+  id: string;
+  title: string;
+  thumb: string;
+  ratingKey: string;
+  vidSrcUrl: string;
+  mediaType: "movie" | "tv";
+};
+
 type Props = {
   embeds: Embed[];
 };
 
 const HomePage: React.FC<Props> = ({ embeds }) => {
-  const heroItems = embeds.slice(0, 5);
-  const myList = embeds;
+  // Map embeds to HeroItem and MediaItem shape with required id
+  const heroItems: HeroItem[] = embeds.slice(0, 5).map((embed) => ({
+    id: embed._id || embed.ratingKey,
+    title: embed.title,
+    thumb: embed.thumb,
+    ratingKey: embed.ratingKey,
+    vidSrcUrl: embed.vidSrcUrl,
+    mediaType: embed.mediaType,
+  }));
+
+  const myList: MediaItem[] = embeds.map((embed) => ({
+    id: embed._id || embed.ratingKey,
+    title: embed.title,
+    thumb: embed.thumb,
+    ratingKey: embed.ratingKey,
+    vidSrcUrl: embed.vidSrcUrl,
+    mediaType: embed.mediaType,
+  }));
 
   return (
     <div className="w-full">
