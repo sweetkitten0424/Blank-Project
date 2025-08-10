@@ -1,6 +1,7 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 
 type Embed = {
+  _id?: string;
   vidSrcUrl: string;
   ratingKey: string;
   mediaType: "movie" | "tv";
@@ -8,6 +9,7 @@ type Embed = {
   summary: string;
   year: string;
   thumb: string;
+  createdAt?: string;
 };
 
 export default function EmbedManager() {
@@ -17,6 +19,14 @@ export default function EmbedManager() {
   const [embeds, setEmbeds] = useState<Embed[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  // Load embeds from DB on mount
+  useEffect(() => {
+    fetch("/api/embeds")
+      .then((res) => res.json())
+      .then((data) => setEmbeds(data))
+      .catch(() => setEmbeds([]));
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -40,27 +50,36 @@ export default function EmbedManager() {
     }
 
     try {
-      const res = await fetch("/api/fetchMetadata", {
+      // Step 1: Fetch metadata from TMDB
+      const metaRes = await fetch("/api/fetchMetadata", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ratingKey, mediaType }),
       });
-      if (!res.ok) {
+      if (!metaRes.ok) {
         throw new Error("Failed to fetch metadata. Check your ratingKey and media type.");
       }
-      const data = await res.json();
-      setEmbeds([
-        ...embeds,
-        {
-          vidSrcUrl,
-          ratingKey,
-          mediaType,
-          title: data.title,
-          summary: data.summary,
-          year: data.year?.toString() || "",
-          thumb: data.thumb,
-        },
-      ]);
+      const meta = await metaRes.json();
+      // Step 2: Save to MongoDB
+      const embedPayload = {
+        vidSrcUrl,
+        ratingKey,
+        mediaType,
+        title: meta.title,
+        summary: meta.summary,
+        year: meta.year?.toString() || "",
+        thumb: meta.thumb,
+      };
+      const saveRes = await fetch("/api/embeds", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(embedPayload),
+      });
+      if (!saveRes.ok) {
+        throw new Error("Failed to save embed to database.");
+      }
+      const saved = await saveRes.json();
+      setEmbeds([saved, ...embeds]);
       setVidSrcUrl("");
       setRatingKey("");
     } catch (err: any) {
@@ -126,7 +145,8 @@ export default function EmbedManager() {
           <p className="text-red-500 font-medium mt-2">{error}</p>
         )}
         <p className="mt-2 text-gray-400 text-xs">
-          TMDB API key must be set in <span className="font-mono">.env.local</span> as <span className="font-mono">TMDB_API_KEY</span>.
+          TMDB API key must be set in <span className="font-mono">.env.local</span> as <span className="font-mono">TMDB_API_KEY</span>.<br/>
+          MongoDB URI must be set in <span className="font-mono">.env.local</span> as <span className="font-mono">MONGODB_URI</span>.
         </p>
       </form>
 
@@ -138,7 +158,7 @@ export default function EmbedManager() {
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-8">
             {embeds.map((embed, idx) => (
               <div
-                key={embed.ratingKey + "-" + idx + "-" + embed.mediaType}
+                key={embed._id || embed.ratingKey + "-" + idx + "-" + embed.mediaType}
                 className="bg-[#181818] rounded-xl overflow-hidden shadow-xl flex flex-col group transition duration-300 hover:scale-[1.04] hover:shadow-2xl cursor-pointer"
                 tabIndex={0}
                 aria-label={embed.title}
