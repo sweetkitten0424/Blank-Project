@@ -3,6 +3,7 @@ import React, { useState } from "react";
 type Embed = {
   vidSrcUrl: string;
   ratingKey: string;
+  mediaType: "movie" | "tv";
   title: string;
   summary: string;
   year: string;
@@ -12,6 +13,7 @@ type Embed = {
 export default function EmbedManager() {
   const [vidSrcUrl, setVidSrcUrl] = useState("");
   const [ratingKey, setRatingKey] = useState("");
+  const [mediaType, setMediaType] = useState<"movie" | "tv">("movie");
   const [embeds, setEmbeds] = useState<Embed[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -27,7 +29,12 @@ export default function EmbedManager() {
       return;
     }
     if (!ratingKey) {
-      setError("Please enter a Plex ratingKey.");
+      setError("Please enter a TMDB ID (ratingKey).");
+      setLoading(false);
+      return;
+    }
+    if (!mediaType) {
+      setError("Please select a media type.");
       setLoading(false);
       return;
     }
@@ -36,10 +43,10 @@ export default function EmbedManager() {
       const res = await fetch("/api/fetchMetadata", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ratingKey }),
+        body: JSON.stringify({ ratingKey, mediaType }),
       });
       if (!res.ok) {
-        throw new Error("Failed to fetch metadata. Check your ratingKey.");
+        throw new Error("Failed to fetch metadata. Check your ratingKey and media type.");
       }
       const data = await res.json();
       setEmbeds([
@@ -47,6 +54,7 @@ export default function EmbedManager() {
         {
           vidSrcUrl,
           ratingKey,
+          mediaType,
           title: data.title,
           summary: data.summary,
           year: data.year?.toString() || "",
@@ -84,15 +92,27 @@ export default function EmbedManager() {
         </label>
 
         <label className="flex flex-col gap-2 font-semibold">
-          Plex RatingKey:
+          TMDB ID:
           <input
             className="rounded bg-[#181818] px-4 py-2 text-white placeholder-gray-400 border border-[#333] focus:outline-none focus:ring-2 focus:ring-[#e50914] transition"
             type="text"
             required
-            placeholder="e.g. 12345"
+            placeholder="e.g. 603 (for The Matrix)"
             value={ratingKey}
             onChange={e => setRatingKey(e.target.value)}
           />
+        </label>
+
+        <label className="flex flex-col gap-2 font-semibold">
+          Media Type:
+          <select
+            className="rounded bg-[#181818] px-4 py-2 text-white border border-[#333] focus:outline-none focus:ring-2 focus:ring-[#e50914] transition"
+            value={mediaType}
+            onChange={e => setMediaType(e.target.value as "movie" | "tv")}
+          >
+            <option value="movie">Movie</option>
+            <option value="tv">TV Show</option>
+          </select>
         </label>
 
         <button
@@ -106,7 +126,7 @@ export default function EmbedManager() {
           <p className="text-red-500 font-medium mt-2">{error}</p>
         )}
         <p className="mt-2 text-gray-400 text-xs">
-          Plex token must be set in <span className="font-mono">.env.local</span> as <span className="font-mono">PLEX_TOKEN</span>.
+          TMDB API key must be set in <span className="font-mono">.env.local</span> as <span className="font-mono">TMDB_API_KEY</span>.
         </p>
       </form>
 
@@ -118,7 +138,7 @@ export default function EmbedManager() {
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-8">
             {embeds.map((embed, idx) => (
               <div
-                key={embed.ratingKey + "-" + idx}
+                key={embed.ratingKey + "-" + idx + "-" + embed.mediaType}
                 className="bg-[#181818] rounded-xl overflow-hidden shadow-xl flex flex-col group transition duration-300 hover:scale-[1.04] hover:shadow-2xl cursor-pointer"
                 tabIndex={0}
                 aria-label={embed.title}

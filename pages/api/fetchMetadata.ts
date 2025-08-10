@@ -1,6 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 
-type PlexMetadataResponse = {
+type TMDBMetadataResponse = {
   title: string;
   summary: string;
   year: string;
@@ -15,48 +15,53 @@ export default async function handler(
     return res.status(405).json({ error: "Method not allowed" });
   }
 
-  const { ratingKey } = req.body;
-  if (!ratingKey) {
-    return res.status(400).json({ error: "Missing ratingKey" });
+  const { ratingKey, mediaType } = req.body;
+  if (!ratingKey || !mediaType) {
+    return res.status(400).json({ error: "Missing ratingKey or mediaType" });
   }
 
-  const PLEX_TOKEN = process.env.PLEX_TOKEN;
-  if (!PLEX_TOKEN) {
-    return res.status(500).json({ error: "PLEX_TOKEN not set in env" });
+  const TMDB_API_KEY = process.env.TMDB_API_KEY;
+  if (!TMDB_API_KEY) {
+    return res.status(500).json({ error: "TMDB_API_KEY not set in env" });
   }
 
   try {
-    const plexRes = await fetch(
-      `https://plex.tv/library/metadata/${encodeURIComponent(
+    let url = "";
+    if (mediaType === "movie") {
+      url = `https://api.themoviedb.org/3/movie/${encodeURIComponent(
         ratingKey
-      )}?X-Plex-Token=${encodeURIComponent(PLEX_TOKEN)}&includeExtras=1`,
-      {
-        headers: {
-          Accept: "application/json",
-        },
-      }
-    );
-
-    if (!plexRes.ok) {
-      return res.status(plexRes.status).json({ error: "Plex.tv request failed" });
+      )}?api_key=${TMDB_API_KEY}&language=en-US`;
+    } else if (mediaType === "tv") {
+      url = `https://api.themoviedb.org/3/tv/${encodeURIComponent(
+        ratingKey
+      )}?api_key=${TMDB_API_KEY}&language=en-US`;
+    } else {
+      return res.status(400).json({ error: "mediaType must be 'movie' or 'tv'" });
     }
 
-    const data = await plexRes.json();
-
-    // The structure: { MediaContainer: { Metadata: [ { ... } ] } }
-    const meta = data?.MediaContainer?.Metadata?.[0];
-    if (!meta) {
-      return res.status(404).json({ error: "Metadata not found for ratingKey" });
+    const tmdbRes = await fetch(url);
+    if (!tmdbRes.ok) {
+      return res
+        .status(tmdbRes.status)
+        .json({ error: "TMDB request failed", details: await tmdbRes.text() });
     }
+    const data = await tmdbRes.json();
 
-    const title = meta.title || "";
-    const summary = meta.summary || "";
-    const year = meta.year ? meta.year.toString() : "";
-    const thumb = meta.thumb
-      ? `https://plex.tv${meta.thumb}?X-Plex-Token=${PLEX_TOKEN}`
+    let title = "";
+    let year = "";
+    if (mediaType === "movie") {
+      title = data.title || "";
+      year = data.release_date ? data.release_date.slice(0, 4) : "";
+    } else {
+      title = data.name || "";
+      year = data.first_air_date ? data.first_air_date.slice(0, 4) : "";
+    }
+    const summary = data.overview || "";
+    const thumb = data.poster_path
+      ? `https://image.tmdb.org/t/p/original${data.poster_path}`
       : "";
 
-    const resp: PlexMetadataResponse = { title, summary, year, thumb };
+    const resp: TMDBMetadataResponse = { title, summary, year, thumb };
     return res.status(200).json(resp);
   } catch (err: any) {
     return res.status(500).json({ error: err.message || "Unknown error" });
