@@ -1,12 +1,14 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import dbConnect from "../../../lib/mongodb";
-import EmbedModel, { IEmbed } from "../../../models/Embed";
+import type { IEmbed } from "../../../models/Embed";
 
 export default async function handler(
   req: NextApiRequest,
   res: NextApiResponse
 ) {
   await dbConnect();
+  // Import model AFTER DB connect to avoid hot-reload model overwrite errors
+  const EmbedModel = require("../../../models/Embed").default as import("mongoose").Model<IEmbed>;
 
   if (req.method === "GET") {
     try {
