@@ -1,0 +1,54 @@
+[
+  {
+    "id": "tt0468569",
+    "title": "The Dark Knight",
+    "year": 2008,
+    "rating": 9,
+    "duration": "2h 32m",
+    "genres": ["Action", "Crime"],
+    "description": "When the menace known as the Joker wreaks havoc and chaos on the people of Gotham, Batman must accept one of the greatest psychological and physical tests of his ability to fight injustice.",
+    "bgImage": "/bg-dark-knight.jpg",
+    "poster": "/poster-dark-knight.jpg",
+    "status": "active",
+    "created": "2025-08-15"
+  },
+  {
+    "id": "tt1375666",
+    "title": "Inception",
+    "year": 2010,
+    "rating": 8.8,
+    "duration": "2h 28m",
+    "genres": ["Action", "Sci-Fi"],
+    "description": "A thief who steals corporate secrets through dream-sharing technology is given the inverse task of planting an idea into the mind of a C.E.O.",
+    "bgImage": "/bg-inception.jpg",
+    "poster": "/poster-inception.jpg",
+    "status": "active",
+    "created": "2025-08-15"
+  },
+  {
+    "id": "tt0903747",
+    "title": "Breaking Bad",
+    "year": 2008,
+    "rating": 9.5,
+    "duration": "5 Seasons",
+    "genres": ["Crime", "Drama"],
+    "description": "A high school chemistry teacher turned methamphetamine producer...",
+    "bgImage": "/bg-breaking-bad.jpg",
+    "poster": "/poster-breaking-bad.jpg",
+    "status": "completed",
+    "created": "2025-08-15"
+  },
+  {
+    "id": "tt4154796",
+    "title": "The Avengers",
+    "year": 2012,
+    "rating": 8,
+    "duration": "2h 23m",
+    "genres": ["Action", "Adventure"],
+    "description": "Earth's mightiest heroes must come together...",
+    "bgImage": "/bg-avengers.jpg",
+    "poster": "/poster-avengers.jpg",
+    "status": "active",
+    "created": "2025-08-15"
+  }
+]

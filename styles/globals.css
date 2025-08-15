@@ -1,0 +1,9 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body {
+  @apply bg-base44-neutral-950 text-base44-neutral-50;
+  min-height: 100vh;
+}

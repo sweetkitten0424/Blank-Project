@@ -1,0 +1,62 @@
+[
+  {
+    "id": "tt0903747",
+    "title": "Breaking Bad",
+    "year": 2008,
+    "rating": 9.5,
+    "seasons": 5,
+    "genres": ["Crime", "Drama"],
+    "description": "A high school chemistry teacher turned methamphetamine producer...",
+    "poster": "/poster-breaking-bad.jpg",
+    "status": "completed",
+    "created": "2025-08-15"
+  },
+  {
+    "id": "tt4574334",
+    "title": "Stranger Things",
+    "year": 2016,
+    "rating": 8.7,
+    "seasons": 4,
+    "genres": ["Drama", "Fantasy"],
+    "description": "A group of young friends witness supernatural forces and secret government exploits.",
+    "poster": "/poster-stranger-things.jpg",
+    "status": "completed",
+    "created": "2025-08-15"
+  },
+  {
+    "id": "tt4786824",
+    "title": "The Crown",
+    "year": 2016,
+    "rating": 8.6,
+    "seasons": 6,
+    "genres": ["Biography", "Drama"],
+    "description": "Follows the political rivalries and romance of Queen Elizabeth II's reign.",
+    "poster": "/poster-the-crown.jpg",
+    "status": "completed",
+    "created": "2025-08-15"
+  },
+  {
+    "id": "tt1856010",
+    "title": "House of Cards",
+    "year": 2013,
+    "rating": 8.7,
+    "seasons": 6,
+    "genres": ["Drama"],
+    "description": "A Congressman works with his equally conniving wife to exact revenge on the people who betrayed him.",
+    "poster": "/poster-house-of-cards.jpg",
+    "status": "completed",
+    "created": "2025-08-15"
+  },
+  {
+    "id": "tt16377664",
+    "title": "Wednesday",
+    "year": 2022,
+    "rating": 8.1,
+    "seasons": 1,
+    "genres": ["Comedy", "Crime"],
+    "description": "Wednesday Addams attempts to master her psychic ability...",
+    "poster": "/poster-wednesday.jpg",
+    "status": "ongoing",
+    "created": "2025-08-15"
+  }
+]
