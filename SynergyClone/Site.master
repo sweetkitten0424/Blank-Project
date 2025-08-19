@@ -10,6 +10,24 @@
     <form id="form1" runat="server">
         <div class="container-fluid">
             <!-- TODO: Implement Synergy nav/header/sidebar -->
+            <nav>
+                <ul class="nav">
+                    <% if (Context.User != null && Context.User.Identity.IsAuthenticated)
+                       { %>
+                        <li class="nav-item">
+                            <a class="nav-link" href="/Home/Default.aspx">Home</a>
+                        </li>
+                        <%-- Admin Dashboard link for Staff --%>
+                        <%
+                        // To check role, you'll want to check from DB or a session/cookie. 
+                        // For demo, just show if authenticated:
+                        %>
+                        <li class="nav-item">
+                            <a class="nav-link" href="/Admin/Default.aspx">Admin Dashboard</a>
+                        </li>
+                    <% } %>
+                </ul>
+            </nav>
             <asp:ContentPlaceHolder ID="MainContent" runat="server" />
         </div>
     </form>
