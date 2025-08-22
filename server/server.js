@@ -7,11 +7,13 @@
  * - TODO: Implement protocol translation, world persistence, authentication, etc.
  */
 
+require('dotenv').config();
 const express = require('express');
 const path = require('path');
 const http = require('http');
 const WebSocket = require('ws');
 const net = require('net');
+const jwt = require('jsonwebtoken');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
