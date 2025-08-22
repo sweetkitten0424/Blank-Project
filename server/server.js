@@ -2,10 +2,27 @@
  * EaglerCraft Modern WebSocket proxy/server
  * 
  * - Serves static files from ../client/dist
- * - WebSocket endpoint for browser <-> server
+ * - WebSocket endpoint for browser <-> server (with JWT auth)
  * - Proxies data to vanilla Minecraft server via TCP
- * - TODO: Implement protocol translation, world persistence, authentication, etc.
+ * - Basic mod support to be added in future iterations
  */
+require('dotenv').config();
+const express = require('express');
+const path = require('path');
+const http = require('http');
+const WebSocket = require('ws');
+const net = require('net');
+const jwt = require('jsonwebtoken');
+
+// JWT authentication helper
+function authenticate(token) {
+  try {
+    return jwt.verify(token, process.env.JWT_SECRET);
+  } catch (e) {
+    console.error('JWT authentication failed:', e.message);
+    return null;
+  }
+}
 
 require('dotenv').config();
 const express = require('express');
@@ -37,13 +54,16 @@ const MC_PORT = process.env.MC_PORT || 25565;
 
 // TODO: Add authentication/session management
 
+// WebSocket connection handling with JWT auth
 wss.on('connection', (ws, req) => {
-  if (req.url !== '/ws') {
-    console.log(`Ignoring WebSocket connection on unexpected path: ${req.url}`);
-    ws.close();
+  const params = new URL(req.url, `http://${req.headers.host}`).searchParams;
+  const token = params.get('token');
+  const user = authenticate(token);
+  if (!user) {
+    ws.close(401, 'Unauthorized');
     return;
   }
-  console.log('WebSocket client connected on /ws');
+  console.log('WebSocket client connected (user:', user.id, ')');
 
   // Connect to vanilla Minecraft server via TCP
   const mcSocket = net.createConnection(MC_PORT, MC_HOST, () => {
