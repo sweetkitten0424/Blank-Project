@@ -36,23 +36,32 @@ const MC_PORT = process.env.MC_PORT || 25565;
 // TODO: Add authentication/session management
 
 wss.on('connection', (ws, req) => {
-  console.log('WebSocket client connected');
+  if (req.url !== '/ws') {
+    console.log(`Ignoring WebSocket connection on unexpected path: ${req.url}`);
+    ws.close();
+    return;
+  }
+  console.log('WebSocket client connected on /ws');
 
   // Connect to vanilla Minecraft server via TCP
   const mcSocket = net.createConnection(MC_PORT, MC_HOST, () => {
     console.log('Connected to vanilla Minecraft server');
   });
 
-  // Forward data from browser to Minecraft server
-  ws.on('message', (data) => {
-    // TODO: Handle protocol translation (browser <-> vanilla MC)
-    mcSocket.write(data);
+  // Forward binary data from browser to Minecraft server
+  ws.on('message', (data, isBinary) => {
+    if (isBinary) {
+      mcSocket.write(data);
+      console.log(`[WS→TCP] Forwarded ${data.length} bytes to MC server`);
+    } else {
+      console.log('Ignored non-binary message from WS client');
+    }
   });
 
-  // Forward data from Minecraft server to browser
+  // Forward data from Minecraft server to browser as binary
   mcSocket.on('data', (data) => {
-    // TODO: Handle protocol translation (vanilla MC <-> browser)
-    ws.send(data);
+    ws.send(data, { binary: true });
+    console.log(`[TCP→WS] Forwarded ${data.length} bytes to WS client`);
   });
 
   ws.on('close', () => {
@@ -67,13 +76,6 @@ wss.on('connection', (ws, req) => {
     console.error('MC server error:', err);
     ws.close();
   });
-});
-
-// Start server
-server.listen(PORT, () => {
-  console.log(`Express/WebSocket server running on http://localhost:${PORT}`);
-  console.log(`Serving static files from: ${CLIENT_DIST}`);
-  console.log(`Proxying to vanilla MC at ${MC_HOST}:${MC_PORT}`);
 });
 
 /**
