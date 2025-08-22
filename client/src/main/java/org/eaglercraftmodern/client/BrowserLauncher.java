@@ -59,6 +59,15 @@ public class BrowserLauncher {
             System.out.println("WebGL2 context initialized successfully.");
             // TODO: Integrate WebGL adapter and rendering loop here
             // TODO: Hook decompiled Minecraft code to WebGL backend
+
+            // --- Launch decompiled Minecraft client main ---
+            try {
+                // TODO: Replace 'MinecraftClient' with actual decompiled main class
+                MinecraftClient.main(new String[0]);
+            } catch (Throwable t) {
+                System.err.println("Exception in Minecraft main entry: " + t.getMessage());
+                t.printStackTrace();
+            }
         } else {
             System.err.println("WebGL2 not supported or initialization failed.");
         }
