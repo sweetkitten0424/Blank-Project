@@ -85,3 +85,10 @@ wss.on('connection', (ws, req) => {
  *  - World persistence for browser-only worlds
  *  - Rate limiting and security hardening
  */
+
+// Start server
+server.listen(PORT, () => {
+  console.log(`Express/WebSocket server running on http://localhost:${PORT}`);
+  console.log(`Serving static files from: ${CLIENT_DIST}`);
+  console.log(`Proxying to vanilla MC at ${MC_HOST}:${MC_PORT}`);
+});
