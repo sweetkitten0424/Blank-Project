@@ -21,31 +21,40 @@ import org.teavm.jso.dom.html.HTMLDocument;
 import org.teavm.jso.websocket.WebSocket;
 import org.teavm.jso.typedarrays.Uint8Array;
 
-public class BrowserLauncher {
+import org.teavm.jso.JSBody;
+import org.teavm.jso.JSObject;
+import org.teavm.jso.browser.Window;
+import org.teavm.jso.dom.events.Event;
+import org.teavm.jso.dom.events.KeyboardEvent;
+import org.teavm.jso.dom.html.HTMLCanvasElement;
+import org.teavm.jso.dom.html.HTMLElement;
+import org.teavm.jso.dom.html.HTMLDocument;
+import org.teavm.jso.gl.webgl2.WebGL2RenderingContext;
+import org.teavm.jso.typedarrays.Uint8Array;
+import org.teavm.jso.websocket.WebSocket;
 
+public class BrowserLauncher {
     private static WebSocket socket;
 
     public static void main(String[] args) {
         System.out.println("EaglerCraft Modern client loaded (WebGL2 bootstrap)");
 
         // Find or create #mc-canvas element
-        HTMLElement container =
-                HTMLDocument.current().getElementById("mc-canvas");
+        HTMLElement container = HTMLDocument.current().getElementById("mc-canvas");
         if (container == null) {
             System.err.println("#mc-canvas element not found!");
             return;
         }
 
         // Create a canvas and append it to the container
-        HTMLCanvasElement canvas =
-                HTMLDocument.current().createElement("canvas").cast();
+        HTMLCanvasElement canvas = HTMLDocument.current().createElement("canvas").cast();
         canvas.setWidth(960);  // TODO: adjust as needed
         canvas.setHeight(540);
         canvas.setAttribute("style", "border:1px solid #222; display:block;");
         container.appendChild(canvas);
 
-        // Try to get a WebGL2 context
-        JSObject gl = canvas.getContext("webgl2");
+        // Try to get a WebGL2 context (typed)
+        WebGL2RenderingContext gl = (WebGL2RenderingContext) canvas.getContext("webgl2");
         if (gl != null) {
             System.out.println("WebGL2 context initialized successfully.");
             // TODO: Integrate WebGL adapter and rendering loop here
@@ -54,14 +63,56 @@ public class BrowserLauncher {
             System.err.println("WebGL2 not supported or initialization failed.");
         }
 
-        // --- Networking: WebSocket stub ---
-        String wsUrl = "ws://" + getHost();
-        socket = WebSocket.create(wsUrl);
+        // Keyboard events: listen at Window level
+        Window.current().addEventListener("keydown", BrowserLauncher::onKeyDown);
+        Window.current().addEventListener("keyup", BrowserLauncher::onKeyUp);
 
-        socket.onopen(evt -> {
-            System.out.println("WebSocket connected: " + wsUrl);
-            // TODO: Authenticate, handshake, etc.
+        // Mouse events: listen on canvas using addEventListener
+        addMouseEventListener(canvas, "mousemove", BrowserLauncher::onMouseMove);
+
+        // Networking stub: connect to WebSocket server
+        String wsUrl = "ws://" + Window.current().getLocation().getHost() + "/ws";
+        socket = WebSocket.create(wsUrl);
+        socket.setBinaryType("arraybuffer");
+        socket.onOpen(() -> System.out.println("WebSocket connected"));
+        socket.onMessage(evt -> {
+            JSObject data = evt.getData();
+            // TODO: Handle incoming ArrayBuffer (Uint8Array) for packets
+            System.out.println("Received packet (stub)");
         });
+        socket.onClose(() -> System.out.println("WebSocket closed"));
+        socket.onError(() -> System.err.println("WebSocket error"));
+
+        // TODO: Further WebGL integration and Minecraft hooks
+    }
+
+    // Send Uint8Array buffer through WebSocket
+    public static void sendPacket(Uint8Array arr) {
+        if (socket != null && socket.getReadyState() == WebSocket.OPEN) {
+            socket.send(arr.getBuffer());
+        }
+    }
+
+    // Keyboard event handlers
+    private static void onKeyDown(Event evt) {
+        KeyboardEvent ke = (KeyboardEvent) evt;
+        // TODO: Handle keydown (ke.getKey())
+    }
+    private static void onKeyUp(Event evt) {
+        KeyboardEvent ke = (KeyboardEvent) evt;
+        // TODO: Handle keyup (ke.getKey())
+    }
+
+    // Mouse event handler (example for mousemove)
+    private static void onMouseMove(Event evt) {
+        // TODO: Handle mousemove event (evt)
+    }
+
+    // Utility: register mouse event listener using JSO/JSBody
+    @JSBody(params = { "canvas", "eventType", "callback" }, script =
+            "canvas.addEventListener(eventType, callback);")
+    private static native void addMouseEventListener(HTMLCanvasElement canvas, String eventType, JSObject callback);
+});
 
         socket.onmessage(evt -> {
             System.out.println("WebSocket message received, len=" +
