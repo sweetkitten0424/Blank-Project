@@ -27,7 +27,7 @@ app.get('/health', (req, res) => res.send('OK'));
 
 // Create HTTP server and attach WebSocket
 const server = http.createServer(app);
-const wss = new WebSocket.Server({ server });
+const wss = new WebSocket.Server({ server, path: '/ws' });
 
 // Configuration for vanilla Minecraft backend
 const MC_HOST = process.env.MC_HOST || 'localhost';
