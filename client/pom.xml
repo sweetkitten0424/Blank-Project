@@ -36,8 +36,7 @@
     </plugins>
   </build>
   <dependencies>
-    <!-- TODO: Add Minecraft 1.20.1 decompiled sources/jar as dependency here -->
-    <!-- Example: 
+    <!-- Minecraft 1.20.1 decompiled jar - ensure you have rights to use this! -->
     <dependency>
       <groupId>org.minecraft</groupId>
       <artifactId>minecraft-1.20.1</artifactId>
@@ -45,6 +44,5 @@
       <scope>system</scope>
       <systemPath>${project.basedir}/minecraft-1.20.1/minecraft-1.20.1.jar</systemPath>
     </dependency>
-    -->
   </dependencies>
 </project>

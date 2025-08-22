@@ -1,0 +1,12 @@
+{
+  "name": "eaglercraft-modern-client",
+  "version": "0.1.0",
+  "description": "TeaVM-based Minecraft 1.20.1 browser client",
+  "scripts": {
+    "build": "mvn package && mkdir -p dist && cp -r index.html dist/ && cp target/classes/client.js dist/client.js"
+    // TODO: copy all other TeaVM artifacts (if any) to dist/
+  },
+  "devDependencies": {
+    // Add frontend build tools if needed in the future
+  }
+}
