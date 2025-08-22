@@ -1,0 +1,23 @@
+# Node.js
+node_modules/
+server/node_modules/
+server/.env
+
+# Java/Maven/TeaVM
+client/target/
+client/dist/
+client/.idea/
+client/.classpath
+client/.project
+
+# System
+.DS_Store
+*.iml
+
+# Logs
+logs/
+*.log
+
+# Other
+*.class
+*.jar

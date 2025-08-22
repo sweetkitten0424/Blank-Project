@@ -1,0 +1,50 @@
+<!--
+  Maven POM for TeaVM-based Minecraft 1.20.1 browser client
+  See https://teavm.org/docs/maven.html
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0" 
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" 
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 
+                             http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>org.eaglercraftmodern</groupId>
+  <artifactId>client</artifactId>
+  <version>0.1.0</version>
+  <packaging>jar</packaging>
+  <name>EaglerCraft Modern Client (TeaVM)</name>
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.teavm</groupId>
+        <artifactId>teavm-maven-plugin</artifactId>
+        <version>0.9.2</version>
+        <configuration>
+          <mainClass>org.eaglercraftmodern.client.BrowserLauncher</mainClass>
+          <targetType>js</targetType>
+          <minifying>true</minifying>
+          <outputDir>${project.basedir}/dist</outputDir>
+          <entryPointName>main</entryPointName>
+        </configuration>
+        <executions>
+          <execution>
+            <goals>
+              <goal>compile</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+  <dependencies>
+    <!-- TODO: Add Minecraft 1.20.1 decompiled sources/jar as dependency here -->
+    <!-- Example: 
+    <dependency>
+      <groupId>org.minecraft</groupId>
+      <artifactId>minecraft-1.20.1</artifactId>
+      <version>1.20.1</version>
+      <scope>system</scope>
+      <systemPath>${project.basedir}/minecraft-1.20.1/minecraft-1.20.1.jar</systemPath>
+    </dependency>
+    -->
+  </dependencies>
+</project>
