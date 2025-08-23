@@ -1,0 +1,25 @@
+{
+  "dependencies": {
+    "com.unity.nuget.newtonsoft-json": "3.2.1", // Example Unity NuGet support package
+    // IKVM.NET NuGet packages via OpenUPM/NuGetForUnity or similar bridge
+    "nuget.m8r.ikvm.openjdk.core": "8.5.0",
+    "nuget.m8r.ikvm.runtime": "8.5.0"
+    // TODO: Adjust version numbers to latest available via your preferred NuGet-for-UPM bridge
+  },
+  "scopedRegistries": [
+    {
+      "name": "OpenUPM",
+      "url": "https://package.openupm.com",
+      "scopes": [
+        "com.unity.nuget"
+      ]
+    },
+    {
+      "name": "NuGetForUnity",
+      "url": "https://packages.nuget.org/api/v2",
+      "scopes": [
+        "nuget"
+      ]
+    }
+  ]
+}

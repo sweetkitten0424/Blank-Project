@@ -1,0 +1,14 @@
+{
+  "name": "IKVMBridge",
+  "rootNamespace": "UnityMinecraft.Embedding",
+  "references": [
+    "nuget.m8r.ikvm.openjdk.core",
+    "nuget.m8r.ikvm.runtime"
+  ],
+  "includePlatforms": [
+    "Editor",
+    "WindowsStandalone64"
+  ],
+  "allowUnsafeCode": false,
+  "autoReferenced": true
+}
