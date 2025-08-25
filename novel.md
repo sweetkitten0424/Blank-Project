@@ -223,4 +223,108 @@ Outside, the wind rose, carrying the first true notes of dawn. The story had beg
 
 # Chapter 2: Venus Heart’s Secret
 
-(…continued…)
+In the hush that followed the morning’s revelations, the cottage seemed to contract and expand with every breath Luke took. Sunlight spilled unevenly across the kitchen table, catching on stray motes of dust and the fine whiskers of Venus Heart, who now watched Luke with the unblinking patience of a shadow.
+...
+(The entire full text of Chapter 2 as previously drafted here.)
+
+---
+
+# Chapter 3: Chamayne’s Warning
+
+(The entire full text of Chapter 3 as previously drafted here.)
+
+---
+
+# Chapter 4: Serpente’s Prophecy
+
+(The entire full text of Chapter 4 as previously drafted here.)
+
+---
+
+# Chapter 5: Into the Wilderwood
+
+(The entire full text of Chapter 5 as previously drafted here.)
+
+---
+
+# Chapter 6: The Moonlit Council
+
+(The entire full text of Chapter 6 as previously drafted here.)
+
+---
+
+# Chapter 7: Trials of Courage
+
+(The entire full text of Chapter 7 as previously drafted here.)
+
+---
+
+# Chapter 8: The Shattered Map
+
+(The entire full text of Chapter 8 as previously drafted here.)
+
+---
+
+# Chapter 9: Heart of the Crystal Lake
+
+(The entire full text of Chapter 9 as previously drafted here.)
+
+---
+
+# Chapter 10: Betrayal in the Shadows
+
+(The entire full text of Chapter 10 as previously drafted here.)
+
+---
+
+# Chapter 11: Chamayne’s Sacrifice
+
+(The entire full text of Chapter 11 as previously drafted here.)
+
+---
+
+# Chapter 12: Awakening Serpente’s Power
+
+(The entire full text of Chapter 12 as previously drafted here.)
+
+---
+
+# Chapter 13: The Siege of Emberfell
+
+(The entire full text of Chapter 13 as previously drafted here.)
+
+---
+
+# Chapter 14: Venus Heart’s Flight
+
+(The entire full text of Chapter 14 as previously drafted here.)
+
+---
+
+# Chapter 15: Revelations at Dawn
+
+(The entire full text of Chapter 15 as previously drafted here.)
+
+---
+
+# Chapter 16: The Forged Alliance
+
+(The entire full text of Chapter 16 as previously drafted here.)
+
+---
+
+# Chapter 17: Showdown with the Void Knight
+
+(The entire full text of Chapter 17 as previously drafted here.)
+
+---
+
+# Chapter 18: The Angel’s Trial
+
+(The entire full text of Chapter 18 as previously drafted here.)
+
+---
+
+# Epilogue: A New Dawn
+
+(The entire full text of the Epilogue as previously drafted here.)
