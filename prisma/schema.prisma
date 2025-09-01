@@ -1,0 +1,68 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  password  String
+  role      Role     @default(STAFF)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  sessions  Session[]
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId       String
+  sessionToken String   @unique
+  expires      DateTime
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+enum Role {
+  ADMIN
+  STAFF
+}
+
+model Item {
+  id         String   @id @default(cuid())
+  name       String
+  sku        String?  @unique
+  barcode    String   @unique
+  category   String?
+  location   String?
+  quantity   Int      @default(0)
+  minLevel   Int      @default(0)
+  cost       Decimal  @default(0)
+  price      Decimal  @default(0)
+  supplier   String?
+  notes      String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  movements  Movement[]
+}
+
+model Movement {
+  id         String   @id @default(cuid())
+  item       Item     @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  itemId     String
+  type       MovementType
+  quantity   Int
+  note       String?
+  createdBy  String
+  createdAt  DateTime @default(now())
+}
+
+enum MovementType {
+  IN
+  OUT
+}

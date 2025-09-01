@@ -1,0 +1,16 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --focus: #1f7efe;
+}
+
+input:focus, select:focus, textarea:focus, button:focus {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.container {
+  @apply max-w-6xl mx-auto px-4;
+}
