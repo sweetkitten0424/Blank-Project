@@ -7,10 +7,8 @@ import subprocess
 import random
 from datetime import datetime, timedelta
 import pytz
-import yaml
-from dateutil.rrule import rrule, WEEKLY
 
-# Configuration paths
+# Configuration
 MEDIA_ROOT = os.environ.get("MEDIA_ROOT", "/app/media")
 HLS_ROOT = os.environ.get("HLS_ROOT", "/app/hls/channel1")
 SEG_DURATION = int(os.environ.get("SEG_DURATION", "4"))
@@ -18,267 +16,239 @@ TZ_NAME = os.environ.get("TZ_NAME", "America/Phoenix")
 EPG_HORIZON_HOURS = int(os.environ.get("EPG_HORIZON_HOURS", "48"))
 ALLOW_OVERRUN = os.environ.get("ALLOW_OVERRUN", "1") == "1"
 
-SCHEDULE_FILE = os.environ.get("SCHEDULE_FILE", os.path.join(MEDIA_ROOT, "schedule.yml"))
-BUMPERS_DIR = os.path.join(MEDIA_ROOT, "bumpers", "wbrb")
+# Weighting (can tweak via env)
+WEEKDAY_TJ_WEIGHT = float(os.environ.get("WEEKDAY_TJ_WEIGHT", "0.3"))
+WEEKDAY_OTH_WEIGHT = float(os.environ.get("WEEKDAY_OTH_WEIGHT", "0.7"))
+WEEKEND_TJ_WEIGHT = float(os.environ.get("WEEKEND_TJ_WEIGHT", "0.7"))
+WEEKEND_OTH_WEIGHT = float(os.environ.get("WEEKEND_OTH_WEIGHT", "0.3"))
+
+# Paths
+BUMPERS_WBRB_DIR = os.path.join(MEDIA_ROOT, "bumpers", "wbrb")
+BUMPERS_THEATER_DIR = os.path.join(MEDIA_ROOT, "bumpers", "theater")
 PROMOS_DIR = os.path.join(MEDIA_ROOT, "promos")
-TJE_DIR = os.path.join(MEDIA_ROOT, "episodes", "tom_and_jerry")
-OTHERS_DIR = os.path.join(MEDIA_ROOT, "episodes", "others")
-TJM_DIR = os.path.join(MEDIA_ROOT, "movies", "tom_and_jerry")
+
+EP_TJ_DIR = os.path.join(MEDIA_ROOT, "episodes", "tom_and_jerry")
+EP_OTH_DIR = os.path.join(MEDIA_ROOT, "episodes", "others")
+
+MOV_TJ_DIR = os.path.join(MEDIA_ROOT, "movies", "tom_and_jerry")
+MOV_TJ_NEXT_DIR = os.path.join(MOV_TJ_DIR, "_bumpers", "next")
+MOV_TJ_COMING_DIR = os.path.join(MOV_TJ_DIR, "_bumpers", "coming_up")  # optional
 
 FFMPEG_BIN = os.environ.get("FFMPEG_BIN", "ffmpeg")
-
 tz = pytz.timezone(TZ_NAME)
 
 def list_media(dirpath, exts=(".mp4", ".mkv", ".mov", ".m4v")):
-    out = []
+    files = []
     if not os.path.isdir(dirpath):
-        return out
+        return files
+    for root, _, fnames in os.walk(dirpath):
+        # Skip continuity folders for main media scans
+        if os.path.basename(root) == "_bumpers":
+            continue
+        for n in sorted(fnames):
+            p = os.path.join(root, n)
+            if os.path.isfile(p) and p.lower().endswith(exts):
+                files.append(p)
+    return files
+
+def list_dir_media(dirpath, exts=(".mp4", ".mkv", ".mov", ".m4v")):
+    # Non-recursive
+    if not os.path.isdir(dirpath):
+        return []
+    out = []
     for n in sorted(os.listdir(dirpath)):
         p = os.path.join(dirpath, n)
         if os.path.isfile(p) and p.lower().endswith(exts):
             out.append(p)
     return out
 
-def rotate_list(lst, index_state_path):
-    if not lst:
-        return lst, None
-    idx = 0
-    if os.path.exists(index_state_path):
-        try:
-            with open(index_state_path, "r") as f:
-                idx = int(f.read().strip())
-        except Exception:
-            idx = 0
-    idx = idx % len(lst)
-    selection = lst[idx]
-    with open(index_state_path, "w") as f:
-        f.write(str((idx + 1) % len(lst)))
-    return lst, selection
+def list_show_folders(base_dir):
+    if not os.path.isdir(base_dir):
+        return []
+    shows = []
+    for n in sorted(os.listdir(base_dir)):
+        p = os.path.join(base_dir, n)
+        if os.path.isdir(p):
+            shows.append(p)
+    return shows
 
-def build_rotation_sequence(content_paths, bumpers, promos):
-    # Returns a flat list: content, all bumpers (round-robin starting point), all promos (round-robin starting point)
-    # Bumpers and promos rotate starting item across breaks
-    seq = []
-    if not content_paths:
-        return seq
-    seq.extend(content_paths)
-    # bumpers rotation
-    if bumpers:
-        # store rotation state
-        bumpers_state = os.path.join(HLS_ROOT, ".bumpers_index")
-        if os.path.exists(bumpers_state):
-            try:
-                start = int(open(bumpers_state).read().strip())
-            except Exception:
-                start = 0
-        else:
-            start = 0
-        order = list(range(len(bumpers)))
-        order = order[start:] + order[:start]
-        # update state for next break
-        with open(bumpers_state, "w") as f:
-            f.write(str((start + 1) % len(bumpers)))
-        for i in order:
-            seq.append(bumpers[i])
-    # promos rotation
-    if promos:
-        promos_state = os.path.join(HLS_ROOT, ".promos_index")
-        if os.path.exists(promos_state):
-            try:
-                start = int(open(promos_state).read().strip())
-            except Exception:
-                start = 0
-        else:
-            start = 0
-        order = list(range(len(promos)))
-        order = order[start:] + order[:start]
-        with open(promos_state, "w") as f:
-            f.write(str((start + 1) % len(promos)))
-        for i in order:
-            seq.append(promos[i])
-    return seq
+def seasonal_set(now_local):
+    m = now_local.month
+    if m == 10:
+        return "halloween"
+    if m == 12:
+        return "winter"
+    return "standard"
+
+def load_seasonal_assets(now_local):
+    season = seasonal_set(now_local)
+    # TV WBRB
+    wbrb = list_dir_media(os.path.join(BUMPERS_WBRB_DIR, season))
+    if not wbrb:
+        wbrb = list_dir_media(os.path.join(BUMPERS_WBRB_DIR, "standard"))
+    # Theater
+    theater = list_dir_media(os.path.join(BUMPERS_THEATER_DIR, season))
+    if not theater:
+        theater = list_dir_media(os.path.join(BUMPERS_THEATER_DIR, "standard"))
+    # Promos
+    promos = list_dir_media(os.path.join(PROMOS_DIR, season))
+    if not promos:
+        promos = list_dir_media(os.path.join(PROMOS_DIR, "standard"))
+    return wbrb, theater, promos
 
 def next_rule(now_local):
-    # Determine what category to play now and next by schedule rules:
-    # - Sat/Sun: Tom & Jerry episodes all day
-    # - Sun at 12:00 local: Tom & Jerry movie block begins; allow overrun means movie starts at or after 12:00 when the current item completes
-    # - Mon-Fri: Others all day
-    weekday = now_local.weekday()  # Mon=0 .. Sun=6
+    # Sunday 12:00 => Tom & Jerry Movie, otherwise episodes with weights
+    weekday = now_local.weekday()  # Mon=0..Sun=6
+    if weekday == 6:  # Sunday
+        movie_start = now_local.replace(hour=12, minute=0, second=0, microsecond=0)
+        if now_local >= movie_start:
+            return "tjm"
+    # Episode slot (weighted between TJ and Others depending on weekday/weekend)
     if weekday >= 5:
         # Weekend
-        if weekday == 6:
-            # Sunday: movie from 12:00 onward
-            movie_start = now_local.replace(hour=12, minute=0, second=0, microsecond=0)
-            if now_local >= movie_start:
-                return "tjm"  # Tom & Jerry Movie
-            else:
-                return "tje"  # Tom & Jerry Episodes until movie start
-        else:
-            return "tje"  # Saturday episodes all day
+        return random.choices(["tje", "others"], weights=[WEEKEND_TJ_WEIGHT, WEEKEND_OTH_WEIGHT], k=1)[0]
     else:
-        return "others"  # Weekdays
-
-def compute_timeline(start_dt_local, horizon_hours):
-    # Build a list of items [(start_dt_local, category)] across horizon applying overrun logic by item boundaries
-    # Since we allow overrun, we simply set category based on the time we START each new content item.
-    timeline = []
-    cur = start_dt_local
-    end = start_dt_local + timedelta(hours=horizon_hours)
-    while cur < end:
-        cat = next_rule(cur)
-        timeline.append((cur, cat))
-        # approximate step: we step by a placeholder duration, actual durations determined by media lengths.
-        # We'll expand to media items sequence later. For planning purpose, step by 5 minutes to reevaluate category regularly.
-        cur += timedelta(minutes=5)
-    return timeline
-
-def write_epg(epg_path, channel_id, channel_name, logo, schedule_items):
-    # schedule_items: list of dicts with start_dt_utc, stop_dt_utc, title, category
-    # XMLTV
-    lines = []
-    lines.append('<?xml version="1.0" encoding="UTF-8"?>')
-    lines.append('<tv generator-info-name="boomerang-controller">')
-    lines.append(f'  <channel id="{channel_id}">')
-    lines.append(f'    <display-name>{channel_name}</display-name>')
-    if logo:
-        lines.append(f'    <icon src="{logo}"/>')
-    lines.append('  </channel>')
-    for it in schedule_items:
-        start = it["start_dt_utc"].strftime("%Y%m%d%H%M%S +0000")
-        stop = it["stop_dt_utc"].strftime("%Y%m%d%H%M%S +0000")
-        title = it["title"]
-        category = it.get("category", "")
-        lines.append(f'  <programme start="{start}" stop="{stop}" channel="{channel_id}">')
-        lines.append(f'    <title lang="en">{title}</title>')
-        if category:
-            lines.append(f'    <category lang="en">{category}</category>')
-        lines.append('  </programme>')
-    lines.append('</tv>')
-    with open(epg_path, "w", encoding="utf-8") as f:
-        f.write("\n".join(lines))
+        # Weekday
+        return random.choices(["tje", "others"], weights=[WEEKDAY_TJ_WEIGHT, WEEKDAY_OTH_WEIGHT], k=1)[0]
 
 def get_duration_seconds(path):
-    # Use ffprobe to get duration
     try:
         import json
         cmd = [
             FFMPEG_BIN.replace("ffmpeg", "ffprobe"),
-            "-v", "error", "-select_streams", "v:0",
+            "-v", "error",
             "-show_entries", "format=duration",
-            "-of", "json", path
+            "-of", "json",
+            path
         ]
         out = subprocess.check_output(cmd, stderr=subprocess.STDOUT).decode("utf-8", errors="ignore")
         data = json.loads(out)
         dur = float(data.get("format", {}).get("duration", 0))
-        if dur <= 0:
-            return None
-        return int(dur)
+        return int(dur) if dur > 0 else None
     except Exception:
         return None
 
 def ensure_dirs():
     os.makedirs(HLS_ROOT, exist_ok=True)
     os.makedirs(os.path.dirname(HLS_ROOT), exist_ok=True)
+    os.makedirs(os.path.join(HLS_ROOT, "state"), exist_ok=True)
 
-def build_concat_sequence(now_local, horizon_hours):
-    # Build a concrete media sequence for the horizon with interstitials
-    tje_eps = list_media(TJE_DIR)
-    others_eps = list_media(OTHERS_DIR)
-    tj_movies = list_media(TJM_DIR)
-    bumpers = list_media(BUMPERS_DIR)
-    promos = list_media(PROMOS_DIR)
+def next_from_pool(pool, state_file):
+    if not pool:
+        return None
+    st = state_file
+    idx = 0
+    if os.path.exists(st):
+        try:
+            idx = int(open(st).read().strip())
+        except Exception:
+            idx = 0
+    sel = pool[idx % len(pool)]
+    with open(st, "w") as f:
+        f.write(str((idx + 1) % len(pool)))
+    return sel
 
-    if not tje_eps and not others_eps:
-        raise RuntimeError("No episode media found. Populate media/episodes/...")
-
-    # rotation states
-    states_dir = HLS_ROOT
-    def next_from(pool, state_name):
-        if not pool:
-            return None
-        st = os.path.join(states_dir, state_name)
-        idx = 0
-        if os.path.exists(st):
-            try:
-                idx = int(open(st).read().strip())
-            except Exception:
-                idx = 0
-        sel = pool[idx % len(pool)]
-        with open(st, "w") as f:
-            f.write(str((idx + 1) % len(pool)))
-        return sel
-
-    seq = []  # list of dicts: {path, start_local, stop_local, title, category}
-    cur = now_local
-    end_local = now_local + timedelta(hours=horizon_hours)
-
-    while cur < end_local:
-        cat = next_rule(cur)
-        if cat == "tje":
-            content = next_from(tje_eps, ".tje_idx")
-            title = f"Tom and Jerry - Episode"
-        elif cat == "tjm":
-            content = next_from(tj_movies, ".tjm_idx")
-            title = f"Tom and Jerry - Movie"
-        else:
-            content = next_from(others_eps, ".others_idx")
-            title = "Show"
-        if not content:
-            # fallback: try others if selected pool empty
-            pools = [tje_eps, others_eps, tj_movies]
-            titles = ["Tom and Jerry - Episode", "Show", "Tom and Jerry - Movie"]
-            found = None
-            ttitle = None
-            for pool, tt in zip(pools, titles):
-                if pool:
-                    found = next_from(pool, f".fallback_{tt.replace(' ','_')}")
-                    ttitle = tt
-                    break
-            if not found:
+def choose_show_and_episode(show_dirs, state_prefix):
+    # Choose a random show folder, then round-robin inside it
+    if not show_dirs:
+        return None
+    show = random.choice(show_dirs)
+    eps = list_dir_media(show)
+    if not eps:
+        # try other shows
+        other_shows = [s for s in show_dirs if s != show]
+        for s in other_shows:
+            eps = list_dir_media(s)
+            if eps:
+                show = s
                 break
-            content = found
-            title = ttitle
+    if not eps:
+        return None
+    state_file = os.path.join(HLS_ROOT, "state", f"{state_prefix}_{os.path.basename(show)}.idx")
+    ep = next_from_pool(eps, state_file)
+    return show, ep
 
-        dur = get_duration_seconds(content) or 600  # default 10 min if unknown
-        start_local = cur
+def continuity_bumpers_for_show(show_dir, kind):
+    # kind: "coming_up" or "next"
+    bdir = os.path.join(show_dir, "_bumpers", kind)
+    return list_dir_media(bdir)
 
-        # compute intended stop depending on overrun and category edges
-        if cat == "tjm":
-            # movies can run long; schedule next item after completion
-            stop_local = start_local + timedelta(seconds=dur)
-        elif not ALLOW_OVERRUN:
-            # trim to next category edge (not used here but kept for completeness)
-            stop_local = start_local + timedelta(seconds=dur)
-        else:
-            # allow overrun
-            stop_local = start_local + timedelta(seconds=dur)
+def continuity_bumpers_for_movie(kind):
+    # Movie-level continuity for Tom & Jerry collection
+    bdir = os.path.join(MOV_TJ_DIR, "_bumpers", kind)
+    return list_dir_media(bdir)
 
-        # append main content
-        seq.append({
-            "path": content,
-            "start_local": start_local,
-            "stop_local": stop_local,
-            "title": title,
-            "category": cat
-        })
-        cur = stop_local  # next item starts after main content
+def interstitial_sequence_between_episodes(now_local, next_program_showdir, following_program_showdir):
+    # 1) WBRB (seasonal) 2) Coming Up (next show) 3) Promos (seasonal) 4) Next (following) [skipped for TV shows per user]
+    wbrb, _theater, promos = load_seasonal_assets(now_local)
+    seq = []
 
-        # Interstitials between items: WBRB bumpers then all promos
-        inters = build_rotation_sequence([], bumpers, promos)
-        for ipath in inters:
-            idur = get_duration_seconds(ipath) or 30
-            istart = cur
-            istop = istart + timedelta(seconds=idur)
-            seq.append({
-                "path": ipath,
-                "start_local": istart,
-                "stop_local": istop,
-                "title": "Interstitial",
-                "category": "interstitial"
-            })
-            cur = istop
+    # WBRB all, rotated start
+    seq.extend(rotate_all("wbrb", wbrb))
+
+    # Coming Up for next program
+    coming = continuity_bumpers_for_show(next_program_showdir, "coming_up") if next_program_showdir else []
+    seq.extend(rotate_one("coming_up_tv", coming))
+
+    # Promos all, rotated start
+    seq.extend(rotate_all("promos", promos))
+
+    # Next bumpers for TV: user has none; skip
 
     return seq
+
+def interstitial_sequence_movie_break(now_local, after_movie_showdir, after_next_showdir):
+    # Movie break every 30min: Coming Up (next program after movie) -> Theater bumpers (seasonal) -> Promos (seasonal) -> Movie Next bumpers
+    _wbrb, theater, promos = load_seasonal_assets(now_local)
+    seq = []
+
+    # Coming Up for after-movie program (TV show directory)
+    coming = continuity_bumpers_for_show(after_movie_showdir, "coming_up") if after_movie_showdir else []
+    seq.extend(rotate_one("coming_up_after_movie", coming))
+
+    # Theater bumpers (all)
+    seq.extend(rotate_all("theater", theater))
+
+    # Promos (all)
+    seq.extend(rotate_all("promos", promos))
+
+    # Movie Next bumpers
+    movie_next = continuity_bumpers_for_movie("next")
+    seq.extend(rotate_one("movie_next", movie_next))
+
+    return seq
+
+def rotate_all(prefix, items):
+    # Rotate starting point across breaks
+    if not items:
+        return []
+    state = os.path.join(HLS_ROOT, "state", f"{prefix}.start")
+    start = 0
+    if os.path.exists(state):
+        try:
+            start = int(open(state).read().strip())
+        except Exception:
+            start = 0
+    ordered = items[start:] + items[:start]
+    with open(state, "w") as f:
+        f.write(str((start + 1) % len(items)))
+    return ordered
+
+def rotate_one(prefix, items):
+    # Pick one item round-robin
+    if not items:
+        return []
+    state = os.path.join(HLS_ROOT, "state", f"{prefix}.idx")
+    idx = 0
+    if os.path.exists(state):
+        try:
+            idx = int(open(state).read().strip())
+        except Exception:
+            idx = 0
+    sel = items[idx % len(items)]
+    with open(state, "w") as f:
+        f.write(str((idx + 1) % len(items)))
+    return [sel]
 
 def write_ffconcat(seq, path):
     with open(path, "w", encoding="utf-8") as f:
@@ -287,9 +257,7 @@ def write_ffconcat(seq, path):
             f.write(f"file '{it['path']}'\n")
 
 def spawn_ffmpeg(concat_path):
-    # ABR pipeline same as previous script
-    os.makedirs(HLS_ROOT, exist_ok=True)
-    # wipe old HLS manifests to force a clean start on schedule change
+    # Reset HLS manifests for clean window
     for fn in os.listdir(HLS_ROOT):
         if fn.endswith(".m3u8") or fn.endswith(".ts"):
             try:
@@ -325,53 +293,139 @@ def spawn_ffmpeg(concat_path):
     ]
     return subprocess.Popen(cmd)
 
-def generate_epg(seq, channel_id="boomerang-oldies.us", channel_name="Boomerang Oldies",
+def generate_epg(items, channel_id="boomerang-oldies.us", channel_name="Boomerang Oldies",
                  logo="https://raw.githubusercontent.com/tv-logo/tv-logos/master/countries/united-states/boomerang-us.png"):
-    items = []
-    for it in seq:
-        if it["category"] == "interstitial":
-            continue
-        start_local = it["start_local"]
-        stop_local = it["stop_local"]
-        start_utc = start_local.astimezone(pytz.UTC)
-        stop_utc = stop_local.astimezone(pytz.UTC)
-        items.append({
-            "start_dt_utc": start_utc,
-            "stop_dt_utc": stop_utc,
-            "title": it["title"],
-            "category": "Movie" if "Movie" in it["title"] else "Cartoon" if "Tom and Jerry" in it["title"] else "Show"
+    lines = []
+    lines.append('<?xml version="1.0" encoding="UTF-8"?>')
+    lines.append('<tv generator-info-name="boomerang-controller">')
+    lines.append(f'  <channel id="{channel_id}">')
+    lines.append(f'    <display-name>{channel_name}</display-name>')
+    if logo:
+        lines.append(f'    <icon src="{logo}"/>')
+    lines.append('  </channel>')
+    for it in items:
+        start = it["start"].astimezone(pytz.UTC).strftime("%Y%m%d%H%M%S +0000")
+        stop = it["stop"].astimezone(pytz.UTC).strftime("%Y%m%d%H%M%S +0000")
+        title = it["title"]
+        category = it["category"]
+        lines.append(f'  <programme start="{start}" stop="{stop}" channel="{channel_id}">')
+        lines.append(f'    <title lang="en">{title}</title>')
+        lines.append(f'    <category lang="en">{category}</category>')
+        lines.append('  </programme>')
+    lines.append('</tv>')
+    epg_path = os.path.join(os.path.dirname(HLS_ROOT), "..", "epg.xml")
+    with open(epg_path, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines))
+
+def build_sequence(now_local, horizon_hours):
+    # Discover shows
+    tj_shows = list_show_folders(EP_TJ_DIR)
+    oth_shows = list_show_folders(EP_OTH_DIR)
+    if not tj_shows and not oth_shows:
+        raise RuntimeError("No episode folders found. Populate media/episodes/... as per layout.")
+    tj_movies = list_dir_media(MOV_TJ_DIR)
+
+    seq = []     # ffconcat entries
+    epg_items = []  # epg main entries
+    cur = now_local
+    end = now_local + timedelta(hours=horizon_hours)
+
+    def add_files(files):
+        nonlocal seq
+        for p in files:
+            seq.append({"path": p})
+
+    def plan_next_program(start_time):
+        # Decide the next main program category and pick content
+        cat = next_rule(start_time)
+        if cat == "tjm" and not tj_movies:
+            # If no movie available, fallback to episodes
+            cat = "tje"
+        if cat == "tje":
+            # pick random TJ sub-series folder, then round-robin episode
+            show_ep = choose_show_and_episode(tj_shows, "tje")
+            if not show_ep:
+                # fallback to others
+                show_ep = choose_show_and_episode(oth_shows, "others")
+                chosen_cat = "others"
+            else:
+                chosen_cat = "tje"
+        elif cat == "others":
+            show_ep = choose_show_and_episode(oth_shows, "others")
+            if not show_ep:
+                show_ep = choose_show_and_episode(tj_shows, "tje")
+                chosen_cat = "tje"
+            else:
+                chosen_cat = "others"
+        else:  # tjm
+            show_ep = (MOV_TJ_DIR, next_from_pool(tj_movies, os.path.join(HLS_ROOT, "state", "tjm.idx")))
+            chosen_cat = "tjm"
+        return chosen_cat, show_ep
+
+    while cur < end:
+        # Determine next and lookahead for continuity
+        cat, (showdir, content) = plan_next_program(cur)
+        if not content:
+            break
+        title = os.path.basename(showdir) + (" — Episode" if cat != "tjm" else " — Movie")
+        dur = get_duration_seconds(content) or (1800 if cat != "tjm" else 5400)
+        start_local = cur
+        stop_local = start_local + timedelta(seconds=dur)
+
+        # Add main program
+        seq.append({"path": content})
+        epg_items.append({
+            "start": start_local,
+            "stop": stop_local,
+            "title": title,
+            "category": "Movie" if cat == "tjm" else ("Tom and Jerry" if "tom_and_jerry" in showdir else "Show")
         })
-    write_epg(os.path.join(os.path.dirname(HLS_ROOT), "..", "epg.xml"), channel_id, channel_name, logo, items)
+
+        # Insert interstitials
+        if cat == "tjm":
+            # Mid-movie breaks every 30 minutes
+            t = start_local + timedelta(minutes=30)
+            while t < stop_local:
+                # Lookahead program (after movie)
+                next_cat, (next_showdir, _next_content) = plan_next_program(t)
+                # Coming Up + Theater + Promos + Movie Next
+                files = interstitial_sequence_movie_break(t, next_showdir, None)
+                add_files(files)
+                t += timedelta(minutes=30)
+            # End-of-movie break (same sequence)
+            next_cat, (next_showdir, _next_content) = plan_next_program(stop_local)
+            files = interstitial_sequence_movie_break(stop_local, next_showdir, None)
+            add_files(files)
+        else:
+            # Between-episodes break with Coming Up based on next planned program
+            next_cat, (next_showdir, _next_content) = plan_next_program(stop_local)
+            following_cat, (following_showdir, _following_content) = plan_next_program(stop_local + timedelta(seconds=1))
+            files = interstitial_sequence_between_episodes(stop_local, next_showdir, following_showdir)
+            add_files(files)
+
+        cur = stop_local
+
+    return seq, epg_items
 
 def main():
     ensure_dirs()
-    # Build initial sequence
     now_local = datetime.now(tz)
-    seq = build_concat_sequence(now_local, EPG_HORIZON_HOURS)
-    concat_path = os.path.join(HLS_ROOT, "current.ffconcat")
-    write_ffconcat(seq, concat_path)
-    # Start ffmpeg
-    proc = spawn_ffmpeg(concat_path)
-    # Generate EPG
-    generate_epg(seq)
+    ffconcat_path = os.path.join(HLS_ROOT, "current.ffconcat")
 
-    def handle_sighup(signum, frame):
-        # Recompute schedule on SIGHUP
-        pass
+    seq, epg_items = build_sequence(now_local, EPG_HORIZON_HOURS)
+    write_ffconcat(seq, ffconcat_path)
+    proc = spawn_ffmpeg(ffconcat_path)
+    generate_epg(epg_items)
 
-    signal.signal(signal.SIGHUP, handle_sighup)
-
-    # Periodically refresh schedule and epg (every 10 minutes)
     try:
         while True:
             time.sleep(600)
             now_local = datetime.now(tz)
-            new_seq = build_concat_sequence(now_local, EPG_HORIZON_HOURS)
-            write_ffconcat(new_seq, concat_path)
-            generate_epg(new_seq)
-            # If ffmpeg exited, restart
+            seq, epg_items = build_sequence(now_local, EPG_HORIZON_HOURS)
+            write_ffconcat(seq, ffconcat_path)
+            generate_epg(epg_items)
             if proc.poll() is not None:
-                proc = spawn_ffmpeg(concat_path)
+                proc = spawn_ffmpeg(ffconcat_path)
     except KeyboardInterrupt:
         if proc and proc.poll() is None:
             proc.terminate()
