@@ -336,37 +336,49 @@ def build_sequence(now_local, horizon_hours):
             seq.append({"path": p})
 
     def plan_next_program(start_time):
-        # Decide the next main program category and pick content
-        cat = next_rule(start_time)
-        if cat == "tjm" and not tj_movies:
-            # If no movie available, fallback to episodes
-            cat = "tje"
-        if cat == "tje":
-            # pick random TJ sub-series folder, then round-robin episode
-            show_ep = choose_show_and_episode(tj_shows, "tje")
-            if not show_ep:
-                # fallback to others
-                show_ep = choose_show_and_episode(oth_shows, "others")
-                chosen_cat = "others"
-            else:
-                chosen_cat = "tje"
-        elif cat == "others":
-            show_ep = choose_show_and_episode(oth_shows, "others")
-            if not show_ep:
+        """
+        Decide the next main program category and pick content.
+        Always returns a tuple (chosen_cat, (showdir, content)) or None if nothing at all is available.
+        """
+        # Try preferred category by schedule
+        preferred = next_rule(start_time)
+        candidates = []
+        if preferred == "tjm":
+            candidates = ["tjm", "tje", "others"]
+        elif preferred == "tje":
+            candidates = ["tje", "others"]
+        else:
+            candidates = ["others", "tje"]
+
+        for cat in candidates:
+            if cat == "tjm":
+                if not tj_movies:
+                    continue
+                content = next_from_pool(tj_movies, os.path.join(HLS_ROOT, "state", "tjm.idx"))
+                if content:
+                    return "tjm", (MOV_TJ_DIR, content)
+            elif cat == "tje":
                 show_ep = choose_show_and_episode(tj_shows, "tje")
-                chosen_cat = "tje"
-            else:
-                chosen_cat = "others"
-        else:  # tjm
-            show_ep = (MOV_TJ_DIR, next_from_pool(tj_movies, os.path.join(HLS_ROOT, "state", "tjm.idx")))
-            chosen_cat = "tjm"
-        return chosen_cat, show_ep
+                if show_ep:
+                    return "tje", show_ep
+            elif cat == "others":
+                show_ep = choose_show_and_episode(oth_shows, "others")
+                if show_ep:
+                    return "others", show_ep
+        # Nothing available
+        return None
 
     while cur < end:
         # Determine next and lookahead for continuity
-        cat, (showdir, content) = plan_next_program(cur)
+        planned = plan_next_program(cur)
+        if not planned:
+            # No content available at all; advance a little to avoid tight loop and try again
+            cur += timedelta(minutes=5)
+            continue
+        cat, (showdir, content) = planned
         if not content:
-            break
+            cur += timedelta(minutes=5)
+            continue
         title = os.path.basename(showdir) + (" — Episode" if cat != "tjm" else " — Movie")
         dur = get_duration_seconds(content) or (1800 if cat != "tjm" else 5400)
         start_local = cur
