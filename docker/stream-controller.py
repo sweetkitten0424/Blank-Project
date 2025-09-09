@@ -37,6 +37,13 @@ MOV_TJ_COMING_DIR = os.path.join(MOV_TJ_DIR, "_bumpers", "coming_up")  # optiona
 FFMPEG_BIN = os.environ.get("FFMPEG_BIN", "ffmpeg")
 tz = pytz.timezone(TZ_NAME)
 
+def log(msg: str):
+    try:
+        now = datetime.now(tz).strftime("%Y-%m-%d %H:%M:%S")
+        print(f"[{now}] {msg}")
+    except Exception:
+        pass
+
 def list_media(dirpath, exts=(".mp4", ".mkv", ".mov", ".m4v")):
     files = []
     if not os.path.isdir(dirpath):
@@ -186,18 +193,30 @@ def interstitial_sequence_between_episodes(now_local, next_program_showdir, foll
     seq = []
 
     # WBRB all, rotated start
-    seq.extend(rotate_all("wbrb", wbrb))
+    wbrb_list = rotate_all("wbrb", wbrb)
+    if wbrb_list:
+        log(f"Break (TV): WBRB x{len(wbrb_list)}")
+    seq.extend(wbrb_list)
 
     # "More" (Coming Up) for next program
     coming = continuity_bumpers_for_show(next_program_showdir, "more")
-    seq.extend(rotate_one("coming_up_tv", coming))
+    chosen_more = rotate_one("coming_up_tv", coming)
+    if chosen_more:
+        log(f"Break (TV): MORE -> {os.path.basename(chosen_more[0])}")
+    seq.extend(chosen_more)
 
     # Promos all, rotated start
-    seq.extend(rotate_all("promos", promos))
+    promos_list = rotate_all("promos", promos)
+    if promos_list:
+        log(f"Break (TV): PROMOS x{len(promos_list)}")
+    seq.extend(promos_list)
 
     # "Next" bumpers for the following program (if provided for TV shows)
     nxt = continuity_bumpers_for_show(following_program_showdir, "next")
-    seq.extend(rotate_one("next_tv", nxt))
+    chosen_next = rotate_one("next_tv", nxt)
+    if chosen_next:
+        log(f"Break (TV): NEXT -> {os.path.basename(chosen_next[0])}")
+    seq.extend(chosen_next)
 
     return seq
 
@@ -208,17 +227,29 @@ def interstitial_sequence_movie_break(now_local, after_movie_showdir, after_next
 
     # "More" (Coming Up) for after-movie program (TV show directory)
     coming = continuity_bumpers_for_show(after_movie_showdir, "more")
-    seq.extend(rotate_one("coming_up_after_movie", coming))
+    chosen_more = rotate_one("coming_up_after_movie", coming)
+    if chosen_more:
+        log(f"Break (Movie): MORE -> {os.path.basename(chosen_more[0])}")
+    seq.extend(chosen_more)
 
     # Theater bumpers (all)
-    seq.extend(rotate_all("theater", theater))
+    theater_list = rotate_all("theater", theater)
+    if theater_list:
+        log(f"Break (Movie): THEATER x{len(theater_list)}")
+    seq.extend(theater_list)
 
     # Promos (all)
-    seq.extend(rotate_all("promos", promos))
+    promos_list = rotate_all("promos", promos)
+    if promos_list:
+        log(f"Break (Movie): PROMOS x{len(promos_list)}")
+    seq.extend(promos_list)
 
     # Movie "Next" bumpers
     movie_next = continuity_bumpers_for_movie("next")
-    seq.extend(rotate_one("movie_next", movie_next))
+    chosen_movie_next = rotate_one("movie_next", movie_next)
+    if chosen_movie_next:
+        log(f"Break (Movie): NEXT -> {os.path.basename(chosen_movie_next[0])}")
+    seq.extend(chosen_movie_next)
 
     return seq
 
@@ -385,16 +416,20 @@ def build_sequence(now_local, horizon_hours):
                     continue
                 content = next_from_pool(tj_movies, os.path.join(HLS_ROOT, "state", "tjm.idx"))
                 if content:
+                    log("Plan: choose MOVIE (Tom & Jerry)")
                     return "tjm", (MOV_TJ_DIR, content)
             elif cat == "tje":
                 show_ep = choose_show_and_episode(tj_shows, "tje")
                 if show_ep:
+                    log(f"Plan: choose T&J show -> {os.path.basename(show_ep[0])}")
                     return "tje", show_ep
             elif cat == "others":
                 show_ep = choose_show_and_episode(oth_shows, "others")
                 if show_ep:
+                    log(f"Plan: choose OTHER show -> {os.path.basename(show_ep[0])}")
                     return "others", show_ep
         # Nothing available
+        log("Plan: no media available in any category; skipping forward")
         return None
 
     while cur < end:
