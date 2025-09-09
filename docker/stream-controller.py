@@ -59,7 +59,7 @@ def list_media(dirpath, exts=(".mp4", ".mkv", ".mov", ".m4v")):
     return files
 
 def list_dir_media(dirpath, exts=(".mp4", ".mkv", ".mov", ".m4v")):
-    # Non-recursive
+    # Non-recursive (kept for seasonal bumpers/promos folders)
     if not os.path.isdir(dirpath):
         return []
     out = []
@@ -156,16 +156,16 @@ def next_from_pool(pool, state_file):
     return sel
 
 def choose_show_and_episode(show_dirs, state_prefix):
-    # Choose a random show folder, then round-robin inside it
+    # Choose a random show folder, then round-robin inside it (recurses into seasons)
     if not show_dirs:
         return None
     show = random.choice(show_dirs)
-    eps = list_dir_media(show)
+    eps = list_media(show)
     if not eps:
         # try other shows
         other_shows = [s for s in show_dirs if s != show]
         for s in other_shows:
-            eps = list_dir_media(s)
+            eps = list_media(s)
             if eps:
                 show = s
                 break
@@ -384,6 +384,14 @@ def build_sequence(now_local, horizon_hours):
     if not tj_shows and not oth_shows:
         raise RuntimeError("No episode folders found. Populate media/episodes/... as per layout.")
     tj_movies = list_dir_media(MOV_TJ_DIR)
+
+    # Debug discovery log
+    try:
+        tj_counts = {os.path.basename(s): len(list_media(s)) for s in tj_shows}
+        oth_counts = {os.path.basename(s): len(list_media(s)) for s in oth_shows}
+        log(f"Discovery: T&J shows={len(tj_shows)} {tj_counts} | OTHER shows={len(oth_shows)} {oth_counts} | T&J movies={len(tj_movies)}")
+    except Exception:
+        pass
 
     seq = []     # ffconcat entries
     epg_items = []  # epg main entries
