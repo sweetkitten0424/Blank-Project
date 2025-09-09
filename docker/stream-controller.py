@@ -169,7 +169,9 @@ def choose_show_and_episode(show_dirs, state_prefix):
     return show, ep
 
 def continuity_bumpers_for_show(show_dir, kind):
-    # kind: "coming_up" or "next"
+    # kind: "more" (Coming Up equivalent) or "next"
+    if not show_dir:
+        return []
     bdir = os.path.join(show_dir, "_bumpers", kind)
     return list_dir_media(bdir)
 
@@ -179,31 +181,33 @@ def continuity_bumpers_for_movie(kind):
     return list_dir_media(bdir)
 
 def interstitial_sequence_between_episodes(now_local, next_program_showdir, following_program_showdir):
-    # 1) WBRB (seasonal) 2) Coming Up (next show) 3) Promos (seasonal) 4) Next (following) [skipped for TV shows per user]
+    # Order: 1) WBRB (seasonal) 2) More (Coming Up) for next show 3) Promos (seasonal) 4) Next (following show, if available)
     wbrb, _theater, promos = load_seasonal_assets(now_local)
     seq = []
 
     # WBRB all, rotated start
     seq.extend(rotate_all("wbrb", wbrb))
 
-    # Coming Up for next program
-    coming = continuity_bumpers_for_show(next_program_showdir, "coming_up") if next_program_showdir else []
+    # "More" (Coming Up) for next program
+    coming = continuity_bumpers_for_show(next_program_showdir, "more")
     seq.extend(rotate_one("coming_up_tv", coming))
 
     # Promos all, rotated start
     seq.extend(rotate_all("promos", promos))
 
-    # Next bumpers for TV: user has none; skip
+    # "Next" bumpers for the following program (if provided for TV shows)
+    nxt = continuity_bumpers_for_show(following_program_showdir, "next")
+    seq.extend(rotate_one("next_tv", nxt))
 
     return seq
 
 def interstitial_sequence_movie_break(now_local, after_movie_showdir, after_next_showdir):
-    # Movie break every 30min: Coming Up (next program after movie) -> Theater bumpers (seasonal) -> Promos (seasonal) -> Movie Next bumpers
+    # Movie break every 30min: More (Coming Up) for the program after movie -> Theater (seasonal) -> Promos (seasonal) -> Movie Next
     _wbrb, theater, promos = load_seasonal_assets(now_local)
     seq = []
 
-    # Coming Up for after-movie program (TV show directory)
-    coming = continuity_bumpers_for_show(after_movie_showdir, "coming_up") if after_movie_showdir else []
+    # "More" (Coming Up) for after-movie program (TV show directory)
+    coming = continuity_bumpers_for_show(after_movie_showdir, "more")
     seq.extend(rotate_one("coming_up_after_movie", coming))
 
     # Theater bumpers (all)
@@ -212,7 +216,7 @@ def interstitial_sequence_movie_break(now_local, after_movie_showdir, after_next
     # Promos (all)
     seq.extend(rotate_all("promos", promos))
 
-    # Movie Next bumpers
+    # Movie "Next" bumpers
     movie_next = continuity_bumpers_for_movie("next")
     seq.extend(rotate_one("movie_next", movie_next))
 
