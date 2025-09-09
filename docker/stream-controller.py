@@ -118,7 +118,10 @@ def next_rule(now_local):
         # Weekday
         return random.choices(["tje", "others"], weights=[WEEKDAY_TJ_WEIGHT, WEEKDAY_OTH_WEIGHT], k=1)[0]
 
+_ffprobe_warned = False
+
 def get_duration_seconds(path):
+    global _ffprobe_warned
     try:
         import json
         cmd = [
@@ -132,6 +135,11 @@ def get_duration_seconds(path):
         data = json.loads(out)
         dur = float(data.get("format", {}).get("duration", 0))
         return int(dur) if dur > 0 else None
+    except FileNotFoundError:
+        if not _ffprobe_warned:
+            log("Warning: ffprobe not found. Set FFMPEG_BIN to your ffmpeg path or set SKIP_PROBE=1 to bypass duration checks.")
+            _ffprobe_warned = True
+        return None
     except Exception:
         return None
 
@@ -285,10 +293,14 @@ def rotate_one(prefix, items):
         f.write(str((idx + 1) % len(items)))
     return [sel]
 
+SKIP_PROBE = os.environ.get("SKIP_PROBE", "0") == "1"
+
 def _is_playable(path):
-    # Validate path exists and is a regular file and ffprobe can read a duration
+    # Validate path exists and, unless SKIP_PROBE is set, that ffprobe can read duration
     if not (path and os.path.isfile(path)):
         return False
+    if SKIP_PROBE:
+        return True
     dur = get_duration_seconds(path)
     return bool(dur and dur > 0)
 
