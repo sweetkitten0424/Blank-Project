@@ -44,7 +44,7 @@ def log(msg: str):
     except Exception:
         pass
 
-def list_media(dirpath, exts=(".mp4", ".mkv", ".mov", ".m4v")):
+def list_media(dirpath, exts=(".mp4", ".mkv", ".mov", ".m4v", ".avi")):
     files = []
     if not os.path.isdir(dirpath):
         return files
@@ -58,7 +58,7 @@ def list_media(dirpath, exts=(".mp4", ".mkv", ".mov", ".m4v")):
                 files.append(p)
     return files
 
-def list_dir_media(dirpath, exts=(".mp4", ".mkv", ".mov", ".m4v")):
+def list_dir_media(dirpath, exts=(".mp4", ".mkv", ".mov", ".m4v", ".avi")):
     # Non-recursive (kept for seasonal bumpers/promos folders)
     if not os.path.isdir(dirpath):
         return []
