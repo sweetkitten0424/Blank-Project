@@ -341,6 +341,12 @@ def write_ffconcat(seq, path):
             qp = _ffconcat_quote(p)
             f.write(f"file '{qp}'\n")
 
+    # Log basic stats
+    try:
+        log(f"Concat written: {len(cleaned)} entries -> {path}")
+    except Exception:
+        pass
+
 def spawn_ffmpeg(concat_path):
     # Reset HLS manifests for clean window
     for fn in os.listdir(HLS_ROOT):
@@ -349,8 +355,9 @@ def spawn_ffmpeg(concat_path):
                 os.remove(os.path.join(HLS_ROOT, fn))
             except Exception:
                 pass
+    log_path = os.path.join(HLS_ROOT, "ffmpeg.log")
     cmd = [
-        FFMPEG_BIN, "-hide_banner", "-v", "warning",
+        FFMPEG_BIN, "-hide_banner", "-v", "info", "-y",
         "-re", "-safe", "0", "-f", "concat", "-i", concat_path,
         "-filter_complex",
         "[0:v]split=4[v1080][v720][v540][v480];"
@@ -376,7 +383,14 @@ def spawn_ffmpeg(concat_path):
         "-var_stream_map", "v:0,a:0 v:1,a:1 v:2,a:2 v:3,a:3",
         os.path.join(HLS_ROOT, "%v", "index.m3u8")
     ]
-    return subprocess.Popen(cmd)
+    try:
+        log(f"Starting ffmpeg: writing to {HLS_ROOT} (log: {log_path})")
+        lf = open(log_path, "a", buffering=1)
+        lf.write("CMD: " + " ".join(cmd) + "\n")
+        return subprocess.Popen(cmd, stdout=lf, stderr=lf)
+    except Exception as e:
+        log(f"Error starting ffmpeg: {e}")
+        return None
 
 def generate_epg(items, channel_id="boomerang-oldies.us", channel_name="Boomerang Oldies",
                  logo="https://raw.githubusercontent.com/tv-logo/tv-logos/master/countries/united-states/boomerang-us.png"):
