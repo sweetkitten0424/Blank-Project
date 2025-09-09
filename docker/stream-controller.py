@@ -294,15 +294,25 @@ def rotate_one(prefix, items):
     return [sel]
 
 SKIP_PROBE = os.environ.get("SKIP_PROBE", "0") == "1"
+DEBUG = os.environ.get("DEBUG", "0") == "1"
 
 def _is_playable(path):
     # Validate path exists and, unless SKIP_PROBE is set, that ffprobe can read duration
-    if not (path and os.path.isfile(path)):
+    if not path:
+        if DEBUG:
+            log("Skip: empty path")
+        return False
+    if not os.path.isfile(path):
+        if DEBUG:
+            log(f"Skip: not a regular file -> {path}")
         return False
     if SKIP_PROBE:
         return True
     dur = get_duration_seconds(path)
-    return bool(dur and dur > 0)
+    ok = bool(dur and dur > 0)
+    if DEBUG and not ok:
+        log(f"Skip: ffprobe duration failed -> {path}")
+    return ok
 
 def _ffconcat_quote(p: str) -> str:
     # Escape single quotes inside ffconcat single-quoted path
