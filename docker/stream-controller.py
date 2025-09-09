@@ -250,11 +250,36 @@ def rotate_one(prefix, items):
         f.write(str((idx + 1) % len(items)))
     return [sel]
 
+def _is_playable(path):
+    # Validate path exists and is a regular file and ffprobe can read a duration
+    if not (path and os.path.isfile(path)):
+        return False
+    dur = get_duration_seconds(path)
+    return bool(dur and dur > 0)
+
+def _ffconcat_quote(p: str) -> str:
+    # Escape single quotes inside ffconcat single-quoted path
+    # Turns:  it's.mp4  ->  it'\''s.mp4
+    return p.replace("'", r"'\''")
+
 def write_ffconcat(seq, path):
-    with open(path, "w", encoding="utf-8") as f:
+    # Filter out any non-playable entries to avoid ffmpeg "Invalid data" on concat
+    cleaned = []
+    for it in seq:
+        p = it.get("path")
+        if _is_playable(p):
+            cleaned.append(p)
+        else:
+            try:
+                print(f"[warn] Skipping non-playable path in concat: {p}")
+            except Exception:
+                pass
+
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write("ffconcat version 1.0\n")
-        for it in seq:
-            f.write(f"file '{it['path']}'\n")
+        for p in cleaned:
+            qp = _ffconcat_quote(p)
+            f.write(f"file '{qp}'\n")
 
 def spawn_ffmpeg(concat_path):
     # Reset HLS manifests for clean window
