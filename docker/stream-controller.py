@@ -147,6 +147,9 @@ def ensure_dirs():
     os.makedirs(HLS_ROOT, exist_ok=True)
     os.makedirs(os.path.dirname(HLS_ROOT), exist_ok=True)
     os.makedirs(os.path.join(HLS_ROOT, "state"), exist_ok=True)
+    # Ensure HLS variant subfolders exist for %v mapping (0,1,2,3)
+    for v in ("0", "1", "2", "3"):
+        os.makedirs(os.path.join(HLS_ROOT, v), exist_ok=True)
 
 def next_from_pool(pool, state_file):
     if not pool:
