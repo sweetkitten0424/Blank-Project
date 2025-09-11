@@ -356,35 +356,54 @@ def spawn_ffmpeg(concat_path):
             except Exception:
                 pass
     log_path = os.path.join(HLS_ROOT, "ffmpeg.log")
-    cmd = [
-        FFMPEG_BIN, "-hide_banner", "-v", "info", "-y",
-        "-re", "-safe", "0", "-f", "concat", "-i", concat_path,
-        "-filter_complex",
-        "[0:v]split=4[v1080][v720][v540][v480];"
-        "[v1080]scale=w=1920:h=1080:force_original_aspect_ratio=decrease:eval=frame,setsar=1[v1080s];"
-        "[v720] scale=w=1280:h=720:force_original_aspect_ratio=decrease:eval=frame,setsar=1[v720s];"
-        "[v540] scale=w=960:h=540:force_original_aspect_ratio=decrease:eval=frame,setsar=1[v540s];"
-        "[v480] scale=w=854:h=480:force_original_aspect_ratio=decrease:eval=frame,setsar=1[v480s]",
-        "-map", "[v1080s]", "-map", "a:0?", "-c:v:0", "libx264", "-profile:v:0", "high", "-level:v:0", "4.1", "-preset", "veryfast",
-        "-b:v:0", "5500k", "-maxrate:v:0", "6000k", "-bufsize:v:0", "11000k", "-c:a:0", "aac", "-b:a:0", "128k", "-ar:0", "48000", "-ac:0", "2",
-        "-g:v:0", str(SEG_DURATION*30), "-keyint_min:v:0", str(SEG_DURATION*30), "-sc_threshold:v:0", "0",
-        "-map", "[v720s]", "-map", "a:0?", "-c:v:1", "libx264", "-profile:v:1", "high", "-level:v:1", "4.0", "-preset", "veryfast",
-        "-b:v:1", "3000k", "-maxrate:v:1", "3300k", "-bufsize:v:1", "6000k", "-c:a:1", "aac", "-b:a:1", "128k", "-ar:1", "48000", "-ac:1", "2",
-        "-g:v:1", str(SEG_DURATION*30), "-keyint_min:v:1", str(SEG_DURATION*30), "-sc_threshold:v:1", "0",
-        "-map", "[v540s]", "-map", "a:0?", "-c:v:2", "libx264", "-profile:v:2", "main", "-level:v:2", "3.1", "-preset", "veryfast",
-        "-b:v:2", "1800k", "-maxrate:v:2", "2000k", "-bufsize:v:2", "3600k", "-c:a:2", "aac", "-b:a:2", "96k", "-ar:2", "48000", "-ac:2", "2",
-        "-g:v:2", str(SEG_DURATION*30), "-keyint_min:v:2", str(SEG_DURATION*30), "-sc_threshold:v:2", "0",
-        "-map", "[v480s]", "-map", "a:0?", "-c:v:3", "libx264", "-profile:v:3", "main", "-level:v:3", "3.1", "-preset", "veryfast",
-        "-b:v:3", "1200k", "-maxrate:v:3", "1320k", "-bufsize:v:3", "2400k", "-c:a:3", "aac", "-b:a:3", "96k", "-ar:3", "48000", "-ac:3", "2",
-        "-g:v:3", str(SEG_DURATION*30), "-keyint_min:v:3", str(SEG_DURATION*30), "-sc_threshold:v:3", "0",
-        "-f", "hls", "-hls_time", str(SEG_DURATION), "-hls_list_size", "12", "-hls_flags", "delete_segments+append_list+independent_segments+temp_file",
-        "-master_pl_name", "master.m3u8",
-        "-hls_segment_filename", os.path.join(HLS_ROOT, "%v", "segment_%07d.ts"),
-        "-var_stream_map", "v:0,a:0 v:1,a:1 v:2,a:2 v:3,a:3",
-        os.path.join(HLS_ROOT, "%v", "index.m3u8")
-    ]
+
+    single_variant = os.environ.get("SINGLE_VARIANT", "0") == "1"
+
+    if single_variant:
+        # Simpler pipeline to ensure we produce output (720p only)
+        cmd = [
+            FFMPEG_BIN, "-hide_banner", "-v", "info", "-y",
+            "-re", "-safe", "0", "-f", "concat", "-i", concat_path,
+            "-filter:v", "scale=w=1280:h=720:force_original_aspect_ratio=decrease:eval=frame,setsar=1",
+            "-c:v", "libx264", "-profile:v", "high", "-level", "4.0", "-preset", "veryfast",
+            "-b:v", "3000k", "-maxrate", "3300k", "-bufsize", "6000k",
+            "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2",
+            "-g", str(SEG_DURATION*30), "-keyint_min", str(SEG_DURATION*30), "-sc_threshold", "0",
+            "-f", "hls", "-hls_time", str(SEG_DURATION), "-hls_list_size", "12",
+            "-hls_flags", "delete_segments+append_list+independent_segments+temp_file",
+            os.path.join(HLS_ROOT, "index.m3u8")
+        ]
+    else:
+        cmd = [
+            FFMPEG_BIN, "-hide_banner", "-v", "info", "-y",
+            "-re", "-safe", "0", "-f", "concat", "-i", concat_path,
+            "-filter_complex",
+            "[0:v]split=4[v1080][v720][v540][v480];"
+            "[v1080]scale=w=1920:h=1080:force_original_aspect_ratio=decrease:eval=frame,setsar=1[v1080s];"
+            "[v720] scale=w=1280:h=720:force_original_aspect_ratio=decrease:eval=frame,setsar=1[v720s];"
+            "[v540] scale=w=960:h=540:force_original_aspect_ratio=decrease:eval=frame,setsar=1[v540s];"
+            "[v480] scale=w=854:h=480:force_original_aspect_ratio=decrease:eval=frame,setsar=1[v480s]",
+            "-map", "[v1080s]", "-map", "a:0?", "-c:v:0", "libx264", "-profile:v:0", "high", "-level:v:0", "4.1", "-preset", "veryfast",
+            "-b:v:0", "5500k", "-maxrate:v:0", "6000k", "-bufsize:v:0", "11000k", "-c:a:0", "aac", "-b:a:0", "128k", "-ar:0", "48000", "-ac:0", "2",
+            "-g:v:0", str(SEG_DURATION*30), "-keyint_min:v:0", str(SEG_DURATION*30), "-sc_threshold:v:0", "0",
+            "-map", "[v720s]", "-map", "a:0?", "-c:v:1", "libx264", "-profile:v:1", "high", "-level:v:1", "4.0", "-preset", "veryfast",
+            "-b:v:1", "3000k", "-maxrate:v:1", "3300k", "-bufsize:v:1", "6000k", "-c:a:1", "aac", "-b:a:1", "128k", "-ar:1", "48000", "-ac:1", "2",
+            "-g:v:1", str(SEG_DURATION*30), "-keyint_min:v:1", str(SEG_DURATION*30), "-sc_threshold:v:1", "0",
+            "-map", "[v540s]", "-map", "a:0?", "-c:v:2", "libx264", "-profile:v:2", "main", "-level:v:2", "3.1", "-preset", "veryfast",
+            "-b:v:2", "1800k", "-maxrate:v:2", "2000k", "-bufsize:v:2", "3600k", "-c:a:2", "aac", "-b:a:2", "96k", "-ar:2", "48000", "-ac:2", "2",
+            "-g:v:2", str(SEG_DURATION*30), "-keyint_min:v:2", str(SEG_DURATION*30), "-sc_threshold:v:2", "0",
+            "-map", "[v480s]", "-map", "a:0?", "-c:v:3", "libx264", "-profile:v:3", "main", "-level:v:3", "3.1", "-preset", "veryfast",
+            "-b:v:3", "1200k", "-maxrate:v:3", "1320k", "-bufsize:v:3", "2400k", "-c:a:3", "aac", "-b:a:3", "96k", "-ar:3", "48000", "-ac:3", "2",
+            "-g:v:3", str(SEG_DURATION*30), "-keyint_min:v:3", str(SEG_DURATION*30), "-sc_threshold:v:3", "0",
+            "-f", "hls", "-hls_time", str(SEG_DURATION), "-hls_list_size", "12", "-hls_flags", "delete_segments+append_list+independent_segments+temp_file",
+            "-master_pl_name", "master.m3u8",
+            "-hls_segment_filename", os.path.join(HLS_ROOT, "%v", "segment_%07d.ts"),
+            "-var_stream_map", "v:0 v:1 v:2 v:3",
+            os.path.join(HLS_ROOT, "%v", "index.m3u8")
+        ]
+
     try:
-        log(f"Starting ffmpeg: writing to {HLS_ROOT} (log: {log_path})")
+        log(f"Starting ffmpeg (single_variant={single_variant}): writing to {HLS_ROOT} (log: {log_path})")
         lf = open(log_path, "a", buffering=1)
         lf.write("CMD: " + " ".join(cmd) + "\n")
         return subprocess.Popen(cmd, stdout=lf, stderr=lf)
