@@ -152,16 +152,6 @@ season_tag() {
   echo "standard"
 }
 
-# Recursively collect video files under a show dir, skipping any _bumpers subtree
-collect_recursive() {
-  base="$1"
-  [ -d "$base" ] || return 0
-  find "$base" -type d -name "_bumpers" -prune -o -type f -print0 2>/dev/null \
-  | while IFS= read -r -d '' f; do
-      if is_playable "$f"; then printf '%s\0' "$f"; fi
-    done
-}
-
 # Weighted category selection (weekend vs weekday)
 pick_category() {
   dow="$(date +%u)" # 1..7
@@ -183,7 +173,7 @@ pick_category() {
   fi
 }
 
-# Round-robin per show; chooses a random show folder first
+# Round-robin per show; chooses a random show folder first (POSIX sh)
 next_from_show() {
   shows_root="$1"      # e.g., $MEDIA_ROOT/episodes/tom_and_jerry
   state_prefix="$2"    # "tje" or "others"
@@ -192,37 +182,38 @@ next_from_show() {
   [ -n "$shows" ] || return 1
   # random show
   sel="$(printf '%s\n' "$shows" | awk 'BEGIN{srand()}{a[NR]=$0}END{if(NR>0)print a[int(rand()*NR)+1]}')"
-  # gather episodes
-  mapfile -d '' eps < <(collect_recursive "$sel")
-  if [ "${#eps[@]}" -eq 0 ]; then
-    return 1
-  fi
+  # collect playable files recursively (skip _bumpers)
+  files="$(find "$sel" -type d -name "_bumpers" -prune -o -type f -print 2>/dev/null | while IFS= read -r f; do if is_playable "$f"; then printf '%s\n' "$f"; fi; done)"
+  [ -n "$files" ] || return 1
+  count="$(printf '%s\n' "$files" | wc -l | awk '{print $1}')"
   base="$(basename "$sel")"
   idx_file="$HLS_ROOT/state/${state_prefix}_${base}.idx"
   idx=0; [ -f "$idx_file" ] && idx="$(cat "$idx_file" 2>/dev/null || echo 0)"
-  idx=$(( idx % ${#eps[@]} ))
-  printf '%s\0' "${eps[$idx]}"
-  echo $(( (idx + 1) % ${#eps[@]} )) > "$idx_file"
+  idx=$(( idx % count ))
+  # pick Nth line (1-based)
+  n=$(( idx + 1 ))
+  sel_file="$(printf '%s\n' "$files" | sed -n "${n}p")"
+  [ -n "$sel_file" ] || return 1
+  printf '%s\0' "$sel_file"
+  echo $(( (idx + 1) % count )) > "$idx_file"
   return 0
 }
 
-# Rotation helpers for continuity/promos
+# Rotation helpers for continuity/promos (POSIX sh)
 rotate_one() {
   dir="$1"; key="$2"
   [ -d "$dir" ] || return 0
-  # non-recursive
-  set +f
   files="$(ls -1 "$dir" 2>/dev/null | sed "s|^|$dir/|")"
   [ -n "$files" ] || return 0
-  mapfile -t items <<EOF
-$files
-EOF
-  [ "${#items[@]}" -gt 0 ] || return 0
+  count="$(printf '%s\n' "$files" | wc -l | awk '{print $1}')"
   state="$HLS_ROOT/state/${key}.idx"
   idx=0; [ -f "$state" ] && idx="$(cat "$state" 2>/dev/null || echo 0)"
-  idx=$(( idx % ${#items[@]} ))
-  printf '%s\n' "${items[$idx]}"
-  echo $(( (idx + 1) % ${#items[@]} )) > "$state"
+  idx=$(( idx % count ))
+  n=$(( idx + 1 ))
+  sel="$(printf '%s\n' "$files" | sed -n "${n}p")"
+  [ -n "$sel" ] || return 0
+  printf '%s\n' "$sel"
+  echo $(( (idx + 1) % count )) > "$state"
 }
 
 rotate_all() {
@@ -230,21 +221,22 @@ rotate_all() {
   [ -d "$dir" ] || return 0
   files="$(ls -1 "$dir" 2>/dev/null | sed "s|^|$dir/|")"
   [ -n "$files" ] || return 0
-  mapfile -t items <<EOF
-$files
-EOF
-  [ "${#items[@]}" -gt 0 ] || return 0
+  count="$(printf '%s\n' "$files" | wc -l | awk '{print $1}')"
   state="$HLS_ROOT/state/${key}.start"
   start=0; [ -f "$state" ] && start="$(cat "$state" 2>/dev/null || echo 0)"
-  start=$(( start % ${#items[@]} ))
-  # rotate
-  {
-    i="$start"
-    while [ "$i" -lt "${#items[@]}" ]; do echo "${items[$i]}"; i=$((i+1)); done
-    i=0
-    while [ "$i" -lt "$start" ]; do echo "${items[$i]}"; i=$((i+1)); done
-  }
-  echo $(( (start + 1) % ${#items[@]} )) > "$state"
+  start=$(( start % count ))
+  # print from start+1 .. count, then 1 .. start
+  i=$(( start + 1 ))
+  while [ "$i" -le "$count" ]; do
+    printf '%s\n' "$files" | sed -n "${i}p"
+    i=$(( i + 1 ))
+  done
+  i=1
+  while [ "$i" -le "$start" ]; do
+    printf '%s\n' "$files" | sed -n "${i}p"
+    i=$(( i + 1 ))
+  done
+  echo $(( (start + 1) % count )) > "$state"
 }
 
 write_concat() {
