@@ -23,6 +23,7 @@ FFPROBE_BIN="${FFPROBE_BIN:-ffprobe}"
 # Operational toggles
 SINGLE_VARIANT="${SINGLE_VARIANT:-1}"    # 1: write HLS to index.m3u8 (720p only). 0: ABR variants with master.m3u8
 SKIP_PROBE="${SKIP_PROBE:-1}"            # 1: do not require ffprobe for duration check
+PROGRESS="${PROGRESS:-1}"                # 1: draw progress bar if total duration is known
 LOG="$HLS_ROOT/controller.log"
 EPG_PATH="$(dirname "$HLS_ROOT")/../epg.xml"
 
@@ -45,6 +46,68 @@ ______                                                         _____ _     _ _
                                                    __/ |                                                                         
                                                   |___/                                                                          
 ASCII
+}
+
+# ---- progress bar helpers (from your snippet) ----
+BATCHSIZE=1
+BAR_CHAR='#'
+EMPTY_CHAR='.'
+
+fatal() {
+  echo '[FATAL]' "$@" >&2
+  exit 1
+}
+
+progress_bar() {
+  current=$1
+  len=$2
+  [ "$len" -gt 0 ] || return 0
+  # ensure LINES/COLUMNS are set
+  : >/dev/null
+  perc_done=$((current * 100 / len))
+  suffix=" $current/$len ($perc_done%)"
+  # Fallback if COLUMNS not set
+  cols="${COLUMNS:-80}"
+  lines="${LINES:-24}"
+  length=$((cols - ${#suffix} - 2))
+  [ "$length" -lt 10 ] && length=10
+  num_bars=$((perc_done * length / 100))
+
+  i=0; s='['
+  while [ "$i" -lt "$num_bars" ]; do s="$s$BAR_CHAR"; i=$((i+1)); done
+  while [ "$i" -lt "$length" ]; do s="$s$EMPTY_CHAR"; i=$((i+1)); done
+  s="$s]$suffix"
+
+  printf '\e7'        # save cursor
+    printf '\e[%d;%dH' "$lines" 0
+    printf '\e[0K'
+    printf '%s' "$s"
+  printf '\e8'        # restore cursor
+}
+
+init_term() {
+  printf '\n'
+  printf '\e7'
+    lines="${LINES:-24}"
+    printf '\e[%d;%dr' 0 "$((lines - 1))"
+  printf '\e8'
+  printf '\e[1A'
+}
+
+deinit_term() {
+  printf '\e7'
+    lines="${LINES:-24}"
+    printf '\e[%d;%dr' 0 "$lines"
+    printf '\e[%d;%dH' "$lines" 0
+    printf '\e[0K'
+  printf '\e8'
+}
+
+hhmmss_to_seconds() {
+  t="$1"
+  IFS=':' read -r hh mm ss <<<"$t"
+  ss_int="${ss%.*}"
+  echo $((10#$hh*3600 + 10#$mm*60 + 10#$ss_int))
 }
 
 export TZ="$TZ_NAME"
@@ -280,35 +343,119 @@ run_ffmpeg() {
   # Clean old (top-level) manifests/segments if any
   find "$HLS_ROOT" -maxdepth 1 -type f \( -name "*.m3u8" -o -name "*.ts" \) -delete 2>/dev/null || true
 
+  # Calculate total duration (seconds) for progress (optional)
+  total_sec=0
+  if [ "$PROGRESS" = "1" ] && has_ffprobe; then
+    # Sum durations for each file entry in concat
+    while IFS= read -r line; do
+      case "$line" in
+        file\ \'*\') p="${line#file \'}"; p="${p%\' }"; p="${p%\'}"
+          dur="$("$FFPROBE_BIN" -v error -show_entries format=duration -of default=nw=1:nk=1 "$p" 2>/dev/null || true)"
+          if [ -n "$dur" ]; then
+            sec="$(printf '%.0f' "${dur%.*}" 2>/dev/null || echo 0)"
+            total_sec=$(( total_sec + sec ))
+          fi
+        ;;
+      esac
+    done < "$HLS_ROOT/current.ffconcat"
+    [ "$total_sec" -gt 0 ] || PROGRESS=0
+  else
+    PROGRESS=0
+  fi
+
+  # If progress enabled, prepare a FIFO to parse ffmpeg stderr for time=...
+  fifo=""
+  if [ "$PROGRESS" = "1" ]; then
+    fifo="$HLS_ROOT/ffmpeg.err"
+    rm -f "$fifo" 2>/dev/null || true
+    mkfifo "$fifo"
+    init_term
+    # Reader: updates progress bar based on time=
+    (
+      current_sec=0
+      while IFS= read -r ln; do
+        t="$(printf '%s' "$ln" | sed -n 's/.*time=\([0-9][0-9]:[0-9][0-9]:[0-9][0-9]\(\.[0-9][0-9]\)\?\).*/\1/p')"
+        if [ -n "$t" ]; then
+          s="$(hhmmss_to_seconds "$t")"
+          if [ "$s" -gt "$current_sec" ]; then current_sec="$s"; fi
+          [ "$current_sec" -gt "$total_sec" ] && current_sec="$total_sec"
+          progress_bar "$current_sec" "$total_sec"
+        fi
+      done < "$fifo"
+      deinit_term
+    ) &
+    reader_pid=$!
+  fi
+
   if [ "$SINGLE_VARIANT" = "1" ]; then
     log "Starting ffmpeg single-variant -> $HLS_ROOT/index.m3u8"
-    "$FFMPEG_BIN" -hide_banner -v info -y \
-      -re -safe 0 -f concat -i "$HLS_ROOT/current.ffconcat" \
-      -filter:v "scale=w=1280:h=720:force_original_aspect_ratio=decrease:eval=frame,setsar=1" \
-      -c:v libx264 -profile:v high -level 4.0 -preset veryfast \
-      -b:v 3000k -maxrate 3300k -bufsize 6000k \
-      -c:a aac -b:a 128k -ar 48000 -ac 2 \
-      -g $((SEG_DURATION*30)) -keyint_min $((SEG_DURATION*30)) -sc_threshold 0 \
-      -f hls -hls_time "$SEG_DURATION" -hls_list_size 12 -hls_flags delete_segments+append_list+independent_segments+temp_file \
-      "$HLS_ROOT/index.m3u8"
+    if [ "$PROGRESS" = "1" ]; then
+      "$FFMPEG_BIN" -hide_banner -v info -y \
+        -re -safe 0 -f concat -i "$HLS_ROOT/current.ffconcat" \
+        -filter:v "scale=w=1280:h=720:force_original_aspect_ratio=decrease:eval=frame,setsar=1" \
+        -c:v libx264 -profile:v high -level 4.0 -preset veryfast \
+        -b:v 3000k -maxrate 3300k -bufsize 6000k \
+        -c:a aac -b:a 128k -ar 48000 -ac 2 \
+        -g $((SEG_DURATION*30)) -keyint_min $((SEG_DURATION*30)) -sc_threshold 0 \
+        -f hls -hls_time "$SEG_DURATION" -hls_list_size 12 -hls_flags delete_segments+append_list+independent_segments+temp_file \
+        "$HLS_ROOT/index.m3u8" 2> "$fifo"
+    else
+      "$FFMPEG_BIN" -hide_banner -v info -y \
+        -re -safe 0 -f concat -i "$HLS_ROOT/current.ffconcat" \
+        -filter:v "scale=w=1280:h=720:force_original_aspect_ratio=decrease:eval=frame,setsar=1" \
+        -c:v libx264 -profile:v high -level 4.0 -preset veryfast \
+        -b:v 3000k -maxrate 3300k -bufsize 6000k \
+        -c:a aac -b:a 128k -ar 48000 -ac 2 \
+        -g $((SEG_DURATION*30)) -keyint_min $((SEG_DURATION*30)) -sc_threshold 0 \
+        -f hls -hls_time "$SEG_DURATION" -hls_list_size 12 -hls_flags delete_segments+append_list+independent_segments+temp_file \
+        "$HLS_ROOT/index.m3u8"
+    fi
   else
     log "Starting ffmpeg ABR -> $HLS_ROOT/master.m3u8"
-    "$FFMPEG_BIN" -hide_banner -v info -y \
-      -re -safe 0 -f concat -i "$HLS_ROOT/current.ffconcat" \
-      -filter_complex "[0:v]split=4[v1080][v720][v540][v480]; \
-        [v1080]scale=w=1920:h=1080:force_original_aspect_ratio=decrease:eval=frame,setsar=1[v1080s]; \
-        [v720] scale=w=1280:h=720:force_original_aspect_ratio=decrease:eval=frame,setsar=1[v720s]; \
-        [v540] scale=w=960:h=540:force_original_aspect_ratio=decrease:eval=frame,setsar=1[v540s]; \
-        [v480] scale=w=854:h=480:force_original_aspect_ratio=decrease:eval=frame,setsar=1[v480s]" \
-      -map "[v1080s]" -c:v:0 libx264 -profile:v:0 high -level:v:0 4.1 -preset veryfast -b:v:0 5500k -maxrate:v:0 6000k -bufsize:v:0 11000k \
-      -map "[v720s]"  -c:v:1 libx264 -profile:v:1 high -level:v:1 4.0 -preset veryfast -b:v:1 3000k -maxrate:v:1 3300k -bufsize:v:1 6000k \
-      -map "[v540s]"  -c:v:2 libx264 -profile:v:2 main -level:v:2 3.1 -preset veryfast -b:v:2 1800k -maxrate:v:2 2000k -bufsize:v:2 3600k \
-      -map "[v480s]"  -c:v:3 libx264 -profile:v:3 main -level:v:3 3.1 -preset veryfast -b:v:3 1200k -maxrate:v:3 1320k -bufsize:v:3 2400k \
-      -f hls -hls_time "$SEG_DURATION" -hls_list_size 12 -hls_flags delete_segments+append_list+independent_segments+temp_file \
-      -master_pl_name master.m3u8 \
-      -hls_segment_filename "$HLS_ROOT/%v/segment_%07d.ts" \
-      -var_stream_map "v:0 v:1 v:2 v:3" \
-      "$HLS_ROOT/%v/index.m3u8"
+    if [ "$PROGRESS" = "1" ]; then
+      "$FFMPEG_BIN" -hide_banner -v info -y \
+        -re -safe 0 -f concat -i "$HLS_ROOT/current.ffconcat" \
+        -filter_complex "[0:v]split=4[v1080][v720][v540][v480]; \
+          [v1080]scale=w=1920:h=1080:force_original_aspect_ratio=decrease:eval=frame,setsar=1[v1080s]; \
+          [v720] scale=w=1280:h=720:force_original_aspect_ratio=decrease:eval=frame,setsar=1[v720s]; \
+          [v540] scale=w=960:h=540:force_original_aspect_ratio=decrease:eval=frame,setsar=1[v540s]; \
+          [v480] scale=w=854:h=480:force_original_aspect_ratio=decrease:eval=frame,setsar=1[v480s]" \
+        -map "[v1080s]" -c:v:0 libx264 -profile:v:0 high -level:v:0 4.1 -preset veryfast -b:v:0 5500k -maxrate:v:0 6000k -bufsize:v:0 11000k \
+        -map "[v720s]"  -c:v:1 libx264 -profile:v:1 high -level:v:1 4.0 -preset veryfast -b:v:1 3000k -maxrate:v:1 3300k -bufsize:v:1 6000k \
+        -map "[v540s]"  -c:v:2 libx264 -profile:v:2 main -level:v:2 3.1 -preset veryfast -b:v:2 1800k -maxrate:v:2 2000k -bufsize:v:2 3600k \
+        -map "[v480s]"  -c:v:3 libx264 -profile:v:3 main -level:v:3 3.1 -preset veryfast -b:v:3 1200k -maxrate:v:3 1320k -bufsize:v:3 2400k \
+        -f hls -hls_time "$SEG_DURATION" -hls_list_size 12 -hls_flags delete_segments+append_list+independent_segments+temp_file \
+        -master_pl_name master.m3u8 \
+        -hls_segment_filename "$HLS_ROOT/%v/segment_%07d.ts" \
+        -var_stream_map "v:0 v:1 v:2 v:3" \
+        "$HLS_ROOT/%v/index.m3u8" 2> "$fifo"
+    else
+      "$FFMPEG_BIN" -hide_banner -v info -y \
+        -re -safe 0 -f concat -i "$HLS_ROOT/current.ffconcat" \
+        -filter_complex "[0:v]split=4[v1080][v720][v540][v480]; \
+          [v1080]scale=w=1920:h=1080:force_original_aspect_ratio=decrease:eval=frame,setsar=1[v1080s]; \
+          [v720] scale=w=1280:h=720:force_original_aspect_ratio=decrease:eval=frame,setsar=1[v720s]; \
+          [v540] scale=w=960:h=540:force_original_aspect_ratio=decrease:eval=frame,setsar=1[v540s]; \
+          [v480] scale=w=854:h=480:force_original_aspect_ratio=decrease:eval=frame,setsar=1[v480s]" \
+        -map "[v1080s]" -c:v:0 libx264 -profile:v:0 high -level:v:0 4.1 -preset veryfast -b:v:0 5500k -maxrate:v:0 6000k -bufsize:v:0 11000k \
+        -map "[v720s]"  -c:v:1 libx264 -profile:v:1 high -level:v:1 4.0 -preset veryfast -b:v:1 3000k -maxrate:v:1 3300k -bufsize:v:1 6000k \
+        -map "[v540s]"  -c:v:2 libx264 -profile:v:2 main -level:v:2 3.1 -preset veryfast -b:v:2 1800k -maxrate:v:2 2000k -bufsize:v:2 3600k \
+        -map "[v480s]"  -c:v:3 libx264 -profile:v:3 main -level:v:3 3.1 -preset veryfast -b:v:3 1200k -maxrate:v:3 1320k -bufsize:v:3 2400k \
+        -f hls -hls_time "$SEG_DURATION" -hls_list_size 12 -hls_flags delete_segments+append_list+independent_segments+temp_file \
+        -master_pl_name master.m3u8 \
+        -hls_segment_filename "$HLS_ROOT/%v/segment_%07d.ts" \
+        -var_stream_map "v:0 v:1 v:2 v:3" \
+        "$HLS_ROOT/%v/index.m3u8"
+    fi
+  fi
+
+  # Cleanup FIFO reader if used
+  if [ "$PROGRESS" = "1" ] && [ -n "${fifo:-}" ]; then
+    # Give reader a moment to finish
+    sleep 0.2
+    deinit_term
+    kill "$reader_pid" 2>/dev/null || true
+    rm -f "$fifo" 2>/dev/null || true
   fi
 }
 
