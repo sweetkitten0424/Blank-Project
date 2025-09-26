@@ -30,7 +30,7 @@ import xml.etree.ElementTree as ET
 SEED_BASEURL = "https://daddylive.sx/"
 SCHEDULE_URL = "https://daddylivestream.com/schedule/schedule-generated.php"
 # Comma-separated list of XMLTV URLs. Supports .gz
-EPG_URLS = [u.strip() for u in os.getenv("EPG_URLS", "https://iptv-org.github.io/epg/guides/en.xml").split(",") if u.strip()]
+EPG_URLS = [u.strip() for u in os.getenv("EPG_URLS", "https://epgshare01.online/epgshare01/epg_ripper_US2.xml.gz,https://epgshare01.online/epgshare01/epg_ripper_US_LOCALS2.xml.gz").split(",") if u.strip()]
 UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36"
 
 app = FastAPI(title="Daddylive HLS Proxy")
@@ -358,6 +358,218 @@ async def ui_generate(request: Request):
         media_type="audio/x-mpegurl",
         headers={"Content-Disposition": 'attachment; filename="playlist.m3u"'},
     )
+
+
+# ================
+# EPG (XMLTV) API
+# ================
+
+# Simple in-memory cache
+_EPG_CACHE = {
+    "ts": 0.0,
+    "channels": [],  # List[Dict]
+    "programs": [],  # List[Dict]
+    "source_key": None,
+}
+_EPG_TTL = 15 * 60  # 15 minutes
+
+
+def _epg_source_key(urls: List[str]) -> str:
+    return "|".join(urls)
+
+
+def _maybe_gunzip(content: bytes, url: str, headers: Dict[str, str]) -> bytes:
+    if content.startswith(b"\x1f\x8b") or url.lower().endswith(".gz"):
+        with gzip.GzipFile(fileobj=io.BytesIO(content)) as gz:
+            return gz.read()
+    enc = headers.get("Content-Encoding", "")
+    if "gzip" in enc.lower():
+        with gzip.GzipFile(fileobj=io.BytesIO(content)) as gz:
+            return gz.read()
+    return content
+
+
+def _xmltv_parse_dt(s: str) -> int:
+    s = s.strip()
+    # Look for 14-digit datetime
+    m14 = re.search(r"(\d{14})", s)
+    if not m14:
+        m12 = re.search(r"(\d{12})", s)
+        if m12:
+            dt = datetime.strptime(m12.group(1), "%Y%m%d%H%M")
+            return int(dt.replace(tzinfo=timezone.utc).timestamp())
+        raise ValueError(f"Unrecognized XMLTV datetime: {s}")
+    dt = datetime.strptime(m14.group(1), "%Y%m%d%H%M%S")
+    m_tz = re.search(r"([+-]\d{4})", s)
+    if m_tz:
+        off = m_tz.group(1)
+        sign = 1 if off[0] == "+" else -1
+        hours = int(off[1:3])
+        mins = int(off[3:5])
+        offset_sec = sign * (hours * 3600 + mins * 60)
+        return int(dt.timestamp()) - offset_sec
+    return int(dt.replace(tzinfo=timezone.utc).timestamp())
+
+
+def _iso_utc(ts: int) -> str:
+    return datetime.fromtimestamp(ts, tz=timezone.utc).isoformat()
+
+
+def _parse_xmltv(xml_bytes: bytes) -> Tuple[List[Dict], List[Dict]]:
+    root = ET.fromstring(xml_bytes)
+
+    channels: Dict[str, Dict] = {}
+    programs: List[Dict] = []
+
+    for ch in root.findall("./channel"):
+        cid = (ch.get("id") or "").strip()
+        if not cid:
+            continue
+        name_el = ch.find("./display-name")
+        name = (name_el.text or cid).strip() if name_el is not None else cid
+        icon_el = ch.find("./icon")
+        icon = icon_el.get("src").strip() if icon_el is not None and icon_el.get("src") else None
+        if cid not in channels:
+            channels[cid] = {"id": cid, "name": name, "icon": icon}
+        else:
+            if not channels[cid].get("icon") and icon:
+                channels[cid]["icon"] = icon
+            if channels[cid].get("name", cid) == cid and name:
+                channels[cid]["name"] = name
+
+    for pr in root.findall("./programme"):
+        ch_id = (pr.get("channel") or "").strip()
+        if not ch_id:
+            continue
+        start_raw = pr.get("start") or ""
+        stop_raw = pr.get("stop") or ""
+        try:
+            start_ts = _xmltv_parse_dt(start_raw) if start_raw else None
+        except Exception:
+            start_ts = None
+        try:
+            stop_ts = _xmltv_parse_dt(stop_raw) if stop_raw else None
+        except Exception:
+            stop_ts = None
+        if start_ts is None:
+            continue
+        if stop_ts is None:
+            stop_ts = start_ts + 3600
+
+        title_el = pr.find("./title")
+        title = (title_el.text or "").strip() if title_el is not None else ""
+        desc_el = pr.find("./desc")
+        desc = (desc_el.text or "").strip() if desc_el is not None else ""
+        cat_el = pr.find("./category")
+        category = (cat_el.text or "").strip() if cat_el is not None and cat_el.text else None
+        icon_el = pr.find("./icon")
+        picon = icon_el.get("src").strip() if icon_el is not None and icon_el.get("src") else None
+
+        programs.append(
+            {
+                "id": f"{ch_id}:{start_ts}",
+                "channel_id": ch_id,
+                "start": start_ts,
+                "stop": stop_ts,
+                "start_iso": _iso_utc(start_ts),
+                "stop_iso": _iso_utc(stop_ts),
+                "title": title,
+                "desc": desc,
+                "category": category,
+                "icon": picon,
+            }
+        )
+
+    return list(channels.values()), programs
+
+
+async def _load_epg(reload: bool = False, override_urls: Optional[str] = None) -> Tuple[List[Dict], List[Dict]]:
+    urls = [u.strip() for u in (override_urls or ",".join(EPG_URLS)).split(",") if u.strip()]
+    key = _epg_source_key(urls)
+    if not reload and _EPG_CACHE["ts"] and _EPG_CACHE["source_key"] == key and (time.time() - _EPG_CACHE["ts"]) < _EPG_TTL:
+        return _EPG_CACHE["channels"], _EPG_CACHE["programs"]
+
+    headers = {"User-Agent": UA, "Accept": "*/*", "Accept-Encoding": "gzip, deflate"}
+    channels_acc: Dict[str, Dict] = {}
+    programs_acc: List[Dict] = []
+
+    async with httpx.AsyncClient(timeout=60, headers=headers, follow_redirects=True) as client:
+        for u in urls:
+            resp = await client.get(u)
+            resp.raise_for_status()
+            raw = _maybe_gunzip(resp.content, u, resp.headers)
+            chs, progs = _parse_xmltv(raw)
+            for c in chs:
+                cid = c["id"]
+                if cid not in channels_acc:
+                    channels_acc[cid] = c
+                else:
+                    if not channels_acc[cid].get("icon") and c.get("icon"):
+                        channels_acc[cid]["icon"] = c["icon"]
+                    if channels_acc[cid].get("name", cid) == cid and c.get("name"):
+                        channels_acc[cid]["name"] = c["name"]
+            programs_acc.extend(progs)
+
+    programs_acc.sort(key=lambda p: (p["channel_id"], p["start"]))
+
+    _EPG_CACHE["ts"] = time.time()
+    _EPG_CACHE["channels"] = list(channels_acc.values())
+    _EPG_CACHE["programs"] = programs_acc
+    _EPG_CACHE["source_key"] = key
+
+    return _EPG_CACHE["channels"], _EPG_CACHE["programs"]
+
+
+def _parse_time_query(val: Optional[str]) -> Optional[int]:
+    if not val:
+        return None
+    s = val.strip()
+    try:
+        return int(s)
+    except ValueError:
+        pass
+    try:
+        dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return int(dt.timestamp())
+    except Exception:
+        raise HTTPException(status_code=400, detail=f"Invalid time format: {val}")
+
+
+@app.get("/api/epg/channels")
+async def api_epg_channels(reload: bool = Query(False), epg_urls: Optional[str] = Query(None)):
+    channels, _ = await _load_epg(reload=reload, override_urls=epg_urls)
+    out = [{"id": c["id"], "name": c.get("name", c["id"]), "icon": c.get("icon")}]
+    out = [{"id": c["id"], "name": c.get("name", c["id"]), "icon": c.get("icon")} for c in channels]
+    out.sort(key=lambda c: c.get("name", ""))
+    return {"channels": out, "count": len(out)}
+
+
+@app.get("/api/epg")
+async def api_epg(
+    channel_id: Optional[List[str]] = Query(None),
+    start: Optional[str] = Query(None),
+    end: Optional[str] = Query(None),
+    reload: bool = Query(False),
+    epg_urls: Optional[str] = Query(None),
+):
+    channels, programs = await _load_epg(reload=reload, override_urls=epg_urls)
+    now_ts = int(time.time())
+    start_ts = _parse_time_query(start) if start else now_ts
+    end_ts = _parse_time_query(end) if end else now_ts + 24 * 3600
+    chan_set = set(channel_id) if channel_id else None
+
+    def overlaps(p):
+        return (p["start"] < end_ts) and (p["stop"] > start_ts)
+
+    filtered = [p for p in programs if overlaps(p) and (chan_set is None or p["channel_id"] in chan_set)]
+    return {
+        "window": {"start": start_ts, "end": end_ts, "start_iso": _iso_utc(start_ts), "end_iso": _iso_utc(end_ts)},
+        "channels_count": len(channels),
+        "programs_count": len(filtered),
+        "programs": filtered,
+    }
 
 
 @app.get("/")
