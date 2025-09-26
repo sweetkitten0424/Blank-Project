@@ -299,27 +299,8 @@ async def playlist(ids: str, request: Request):
 async def ui_select():
     """
     Simple HTML UI to select channels and generate an M3U playlist.
-    If upstream schedule cannot be fetched or parsed, render a friendly error page
-    instead of returning a 500.
     """
-    try:
-        channels = await _unique_channels_from_schedule()
-    except Exception as e:
-        html = [
-            "<!doctype html>",
-            "<html><head><meta charset='utf-8'><title>Channel Selection</title>",
-            "<style>body{font-family:sans-serif;max-width:760px;margin:20px auto;padding:0 20px} pre{white-space:pre-wrap;background:#f6f8fa;padding:12px;border:1px solid #e5e7eb;border-radius:6px}</style>",
-            "</head><body>",
-            "<h1>Channel selection unavailable</h1>",
-            "<p>Failed to load the upstream schedule/channel list. This can happen if the source site is down or its structure changed.</p>",
-            "<p>You can still generate a playlist manually via the API by specifying channel IDs:</p>",
-            "<pre>GET /playlist.m3u?ids=123,456</pre>",
-            "<h3>Details</h3>",
-            f"<pre>{str(e)}</pre>",
-            "</body></html>",
-        ]
-        return Response(content=\"\\n\".join(html), media_type=\"text/html\", status_code=200)
-
+    channels = await _unique_channels_from_schedule()
     # Basic HTML without extra dependencies
     html_lines = [
         "<!doctype html>",
