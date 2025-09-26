@@ -1,11 +1,12 @@
 import re
 import json
 import base64
-from urllib.parse import urlparse, urljoin, quote_plus, urlsplit
+from urllib.parse import urlparse, urljoin, quote_plus
 import asyncio
+from typing import Dict, List, Set, Tuple
 
 import httpx
-from fastapi import FastAPI, HTTPException, Response, Query
+from fastapi import FastAPI, HTTPException, Response, Query, Request, Form
 from fastapi.middleware.cors import CORSMiddleware
 
 # A small FastAPI server that exposes:
@@ -13,6 +14,9 @@ from fastapi.middleware.cors import CORSMiddleware
 # - /api/channels: 24/7 channel list
 # - /m3u8/by-channel/{channel_id}: resolves and serves rewritten HLS playlists
 # - /proxy/segment: streams HLS segments through this server with proper headers
+# - /ui/select: HTML UI to select channels and generate an M3U playlist
+# - /ui/generate: POST target for generating and downloading the M3U
+# - /playlist.m3u?ids=...: API endpoint to generate an M3U from channel IDs
 
 SEED_BASEURL = "https://daddylive.sx/"
 UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36"
@@ -95,6 +99,37 @@ async def api_channels():
         raise
     except Exception as e:
         raise HTTPException(status_code=502, detail=f"Error fetching channels: {e}")
+
+
+async def _unique_channels_from_schedule() -> List[Dict[str, str]]:
+    """
+    Parse /api/schedule format and extract unique channels with their ids and names.
+    Returns list of dicts: {"channel_id": str, "channel_name": str}
+    """
+    base = await get_active_base()
+    url = urljoin(base, "schedule/schedule-generated.php")
+    async with httpx.AsyncClient(timeout=10, headers=_sched_headers(base)) as client:
+        resp = await client.get(url)
+        resp.raise_for_status()
+        schedule = resp.json()
+
+    seen: Set[str] = set()
+    out: List[Dict[str, str]] = []
+    for _date_key, events in schedule.items():
+        for _categ, events_list in events.items():
+            for item in events_list:
+                channels = item.get("channels", [])
+                for ch in channels:
+                    cid = ch.get("channel_id")
+                    cname = ch.get("channel_name")
+                    if not cid:
+                        continue
+                    if cid not in seen:
+                        seen.add(cid)
+                        out.append({"channel_id": cid, "channel_name": cname or f"Channel {cid}"})
+    # Sort by name for nicer UI
+    out.sort(key=lambda d: d.get("channel_name", ""))
+    return out
 
 
 async def resolve_m3u8_for_channel(channel_id: str):
@@ -230,6 +265,88 @@ async def proxy_segment(src: str = Query(...), ref: str = Query(...)):
         return Response(content=r.content, media_type=media_type)
 
 
+def _build_m3u(ids: List[str], id_to_name: Dict[str, str], base_host: str) -> str:
+    lines = ["#EXTM3U"]
+    for cid in ids:
+        name = id_to_name.get(cid, f"Channel {cid}")
+        # Simple group-title; can be adjusted
+        lines.append(f'#EXTINF:-1 group-title="Daddylive",{name}')
+        lines.append(f"{base_host}/m3u8/by-channel/{cid}")
+    return "\n".join(lines)
+
+
+@app.get("/playlist.m3u")
+async def playlist(ids: str, request: Request):
+    """
+    Generate an M3U from comma-separated channel IDs.
+    Example: /playlist.m3u?ids=123,456
+    """
+    id_list = [i.strip() for i in ids.split(",") if i.strip()]
+    # build mapping from schedule (best effort)
+    channels = await _unique_channels_from_schedule()
+    id_to_name = {c["channel_id"]: c["channel_name"] for c in channels}
+    base_host = f"{request.url.scheme}://{request.url.netloc}"
+    content = _build_m3u(id_list, id_to_name, base_host)
+    return Response(
+        content=content,
+        media_type="audio/x-mpegurl",
+        headers={"Content-Disposition": 'attachment; filename="playlist.m3u"'},
+    )
+
+
+@app.get("/ui/select")
+async def ui_select():
+    """
+    Simple HTML UI to select channels and generate an M3U playlist.
+    """
+    channels = await _unique_channels_from_schedule()
+    # Basic HTML without extra dependencies
+    html_lines = [
+        "<!doctype html>",
+        "<html><head><meta charset='utf-8'><title>Select Channels</title>",
+        "<style>body{font-family:sans-serif;max-width:960px;margin:20px auto;padding:0 20px} .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px} .item{border:1px solid #ddd;padding:8px;border-radius:6px} .actions{margin-top:16px}</style>",
+        "</head><body>",
+        "<h1>Select Channels</h1>",
+        "<form method='post' action='/ui/generate'>",
+        "<div class='grid'>",
+    ]
+    for ch in channels:
+        cid = ch["channel_id"]
+        name = ch["channel_name"]
+        html_lines.append(
+            f"<label class='item'><input type='checkbox' name='ids' value='{cid}'> {name} <small>(ID: {cid})</small></label>"
+        )
+    html_lines += [
+        "</div>",
+        "<div class='actions'>",
+        "<button type='submit'>Generate M3U Playlist</button>",
+        "</div>",
+        "</form>",
+        "</body></html>",
+    ]
+    return Response(content="\n".join(html_lines), media_type="text/html")
+
+
+@app.post("/ui/generate")
+async def ui_generate(request: Request):
+    """
+    Handle the form and return the generated M3U as a downloadable file.
+    """
+    form = await request.form()
+    ids = form.getlist("ids")
+    if not ids:
+        return Response(content="No channels selected.", media_type="text/plain", status_code=400)
+    channels = await _unique_channels_from_schedule()
+    id_to_name = {c["channel_id"]: c["channel_name"] for c in channels}
+    base_host = f"{request.url.scheme}://{request.url.netloc}"
+    content = _build_m3u(ids, id_to_name, base_host)
+    return Response(
+        content=content,
+        media_type="audio/x-mpegurl",
+        headers={"Content-Disposition": 'attachment; filename="playlist.m3u"'},
+    )
+
+
 @app.get("/")
 async def index():
     return {
@@ -238,6 +355,8 @@ async def index():
             "channels": "/api/channels",
             "m3u8_by_channel": "/m3u8/by-channel/{channel_id}",
             "segment_proxy": "/proxy/segment?src=...&ref=...",
+            "playlist_api": "/playlist.m3u?ids=123,456",
+            "ui_select": "/ui/select",
         }
     }
 
