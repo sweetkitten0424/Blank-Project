@@ -19,6 +19,7 @@ from fastapi.middleware.cors import CORSMiddleware
 # - /playlist.m3u?ids=...: API endpoint to generate an M3U from channel IDs
 
 SEED_BASEURL = "https://daddylive.sx/"
+SCHEDULE_URL = "https://daddylivestream.com/schedule/schedule-generated.php"
 UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36"
 
 app = FastAPI(title="Daddylive HLS Proxy")
