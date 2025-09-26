@@ -1,34 +1,46 @@
+import os
 import re
 import json
 import base64
+import os
+import io
+import gzip
+import time
+from datetime import datetime, timezone
 from urllib.parse import urlparse, urljoin, quote_plus
 import asyncio
-from typing import Dict, List, Set, Tuple
+from typing import Dict, List, Set, Tuple, Optional
 
 import httpx
 from fastapi import FastAPI, HTTPException, Response, Query, Request, Form
 from fastapi.middleware.cors import CORSMiddleware
+import xml.etree.ElementTree as ET
+import xml.etree.ElementTree as ET
 
 # A small FastAPI server that exposes:
-# - /api/schedule: Live sports schedule
-# - /api/channels: 24/7 channel list
+# - /api/schedule: Live sports schedule (legacy; may be superseded by /api/epg)
+# - /api/channels: 24/7 channel list (from daddylive site)
 # - /m3u8/by-channel/{channel_id}: resolves and serves rewritten HLS playlists
 # - /proxy/segment: streams HLS segments through this server with proper headers
 # - /ui/select: HTML UI to select channels and generate an M3U playlist
 # - /ui/generate: POST target for generating and downloading the M3U
 # - /playlist.m3u?ids=...: API endpoint to generate an M3U from channel IDs
+# - /api/epg, /api/epg/channels: EPG endpoints (XMLTV), configurable via EPG_URLS
 
 SEED_BASEURL = "https://daddylive.sx/"
 SCHEDULE_URL = "https://daddylivestream.com/schedule/schedule-generated.php"
+# Comma-separated list of XMLTV URLs. Supports .gz
+EPG_URLS = [u.strip() for u in os.getenv("EPG_URLS", "https://iptv-org.github.io/epg/guides/en.xml").split(",") if u.strip()]
 UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36"
 
 app = FastAPI(title="Daddylive HLS Proxy")
 
 app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
+    CORSMiddleware(
+        allow_origins=["*"],
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
 )
 
 
