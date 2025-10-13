@@ -29,13 +29,13 @@ export default async function LessonPage({ params }: { params: { slug: string } 
           studentId: userId,
           activityId,
           status: "SUBMITTED",
-          response: v.response as any,
+          response: JSON.stringify(v.response ?? null),
           correct: v.correct,
           submittedAt: new Date(),
         },
         update: {
           status: "SUBMITTED",
-          response: v.response as any,
+          response: JSON.stringify(v.response ?? null),
           correct: v.correct,
           submittedAt: new Date(),
         },
@@ -52,7 +52,7 @@ export default async function LessonPage({ params }: { params: { slug: string } 
       <form action={submit}>
         <input type="hidden" name="payload" />
         <LessonPlayer
-          activities={lesson.activities.map((a) => ({ id: a.id, type: a.type, content: a.content } as any))}
+          activities={lesson.activities.map((a) => ({ id: a.id, type: a.type as any, content: JSON.parse(a.content as any) } as any))}
           onSubmit={(results) => {
             const input = document.querySelector('input[name="payload"]') as HTMLInputElement;
             input.value = JSON.stringify(results);

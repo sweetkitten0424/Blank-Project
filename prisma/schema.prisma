@@ -8,35 +8,35 @@ datasource db {
 }
 
 model User {
-  id            String    @id @default(cuid())
-  email         String    @unique
-  name          String?
-  role          Role      @default(STUDENT)
+  id             String    @id @default(cuid())
+  email          String    @unique
+  name           String?
+  role           String    @default("STUDENT")
   hashedPassword String?
-  image         String?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  image          String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   // Auth
   accounts Account[]
   sessions Session[]
 
   // Relations
-  classrooms     Classroom[] @relation("TeacherClassrooms")
-  enrollments    Enrollment[]
-  submissions    Submission[]
+  classrooms  Classroom[] @relation("TeacherClassrooms")
+  enrollments Enrollment[]
+  submissions Submission[]
 }
 
 model Classroom {
-  id        String   @id @default(cuid())
-  name      String
-  joinCode  String   @unique
-  teacher   User     @relation("TeacherClassrooms", fields: [teacherId], references: [id])
-  teacherId String
-  students  Enrollment[]
+  id          String   @id @default(cuid())
+  name        String
+  joinCode    String   @unique
+  teacher     User     @relation("TeacherClassrooms", fields: [teacherId], references: [id])
+  teacherId   String
+  students    Enrollment[]
   assignments Assignment[]
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 }
 
 model Enrollment {
@@ -58,22 +58,24 @@ model Lesson {
   unit        String
   description String?
   activities  Activity[]
+  assignments Assignment[]
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 }
 
 model Activity {
-  id         String   @id @default(cuid())
-  lesson     Lesson   @relation(fields: [lessonId], references: [id])
-  lessonId   String
-  order      Int
-  type       ActivityType
-  content    Json     // schema varies by type (video, instructions, problem)
-  createdAt  DateTime @default(now())
+  id          String      @id @default(cuid())
+  lesson      Lesson      @relation(fields: [lessonId], references: [id])
+  lessonId    String
+  order       Int
+  type        String
+  content     String      // JSON string
+  submissions Submission[]
+  createdAt   DateTime    @default(now())
 }
 
 model Assignment {
-  id          String   @id @default(cuid())
+  id          String    @id @default(cuid())
   classroom   Classroom @relation(fields: [classroomId], references: [id])
   classroomId String
   lesson      Lesson    @relation(fields: [lessonId], references: [id])
@@ -90,33 +92,13 @@ model Submission {
   studentId   String
   activity    Activity  @relation(fields: [activityId], references: [id])
   activityId  String
-  status      SubmissionStatus @default(PENDING)
-  response    Json?
+  status      String    @default("PENDING")
+  response    String?
   correct     Boolean?
   startedAt   DateTime? 
   submittedAt DateTime?
 
-  @@index([studentId, activityId])
-}
-
-enum Role {
-  STUDENT
-  TEACHER
-  ADMIN
-}
-
-enum ActivityType {
-  VIDEO
-  INSTRUCTION
-  PROBLEM_MULTIPLE_CHOICE
-  PROBLEM_NUMERIC
-  PROBLEM_SHORT_TEXT
-}
-
-enum SubmissionStatus {
-  PENDING
-  IN_PROGRESS
-  SUBMITTED
+  @@unique([studentId, activityId])
 }
 
 // NextAuth models

@@ -1,4 +1,4 @@
-import { PrismaClient, ActivityType, Role } from "@prisma/client";
+import { PrismaClient } from "@prisma/client";
 import { hash } from "bcryptjs";
 
 const prisma = new PrismaClient();
@@ -11,7 +11,7 @@ async function main() {
     create: {
       email: "teacher@example.com",
       name: "Alex Teacher",
-      role: Role.TEACHER,
+      role: "TEACHER",
       hashedPassword: await hash("password123", 10),
     },
   });
@@ -21,7 +21,7 @@ async function main() {
     create: {
       email: "student@example.com",
       name: "Sam Student",
-      role: Role.STUDENT,
+      role: "STUDENT",
       hashedPassword: await hash("password123", 10),
     },
   });
@@ -57,49 +57,49 @@ async function main() {
   });
 
   // Activities
-  const a1 = await prisma.activity.create({
+  await prisma.activity.create({
     data: {
       lessonId: lesson1.id,
       order: 1,
-      type: ActivityType.INSTRUCTION,
-      content: { html: "<h3 class='text-xl font-semibold'>Warm-up</h3><p>Let’s review place value.</p>" } as any,
+      type: "INSTRUCTION",
+      content: JSON.stringify({ html: "<h3 class='text-xl font-semibold'>Warm-up</h3><p>Let’s review place value.</p>" }),
     },
   });
-  const a2 = await prisma.activity.create({
+  await prisma.activity.create({
     data: {
       lessonId: lesson1.id,
       order: 2,
-      type: ActivityType.PROBLEM_MULTIPLE_CHOICE,
-      content: {
+      type: "PROBLEM_MULTIPLE_CHOICE",
+      content: JSON.stringify({
         prompt: "What is the value of the digit 5 in 258,349?",
         choices: ["5", "50", "5,000", "50,000"],
         answerIndex: 3,
         hint: "Think about place value positions.",
-      } as any,
+      }),
     },
   });
-  const a3 = await prisma.activity.create({
+  await prisma.activity.create({
     data: {
       lessonId: lesson1.id,
       order: 3,
-      type: ActivityType.PROBLEM_NUMERIC,
-      content: {
+      type: "PROBLEM_NUMERIC",
+      content: JSON.stringify({
         prompt: "Write the value of the digit 8 in 6,781.",
         answer: 80,
         hint: "Tens place.",
-      } as any,
+      }),
     },
   });
-  const a4 = await prisma.activity.create({
+  await prisma.activity.create({
     data: {
       lessonId: lesson1.id,
       order: 4,
-      type: ActivityType.PROBLEM_SHORT_TEXT,
-      content: {
+      type: "PROBLEM_SHORT_TEXT",
+      content: JSON.stringify({
         prompt: "Explain what 3 in 3,402 represents.",
         answer: "three thousand",
         hint: "Thousands place.",
-      } as any,
+      }),
     },
   });
 
