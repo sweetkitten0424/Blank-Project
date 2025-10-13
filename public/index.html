@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Khan Academy Clone</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link href="/styles.css" rel="stylesheet">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="/">KA Clone</a>
+      <nav class="nav">
+        <a href="/courses">Courses</a>
+        <a href="/dashboard" id="nav-dashboard" class="hidden">My Progress</a>
+        <a href="/login" id="nav-login">Log in</a>
+        <button id="btn-logout" class="btn secondary hidden">Log out</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="view-home">
+      <h1>Learn anything, for free.</h1>
+      <p>Browse courses, read lessons, and practice with exercises. Track your progress along the way.</p>
+      <div id="courses-grid" class="grid"></div>
+    </section>
+
+    <section id="view-course" class="hidden">
+      <div id="course-detail"></div>
+      <ul id="lessons-list" class="card-list"></ul>
+    </section>
+
+    <section id="view-lesson" class="hidden">
+      <div id="lesson-detail"></div>
+      <div id="exercises"></div>
+    </section>
+
+    <section id="view-login" class="hidden">
+      <h2>Log in</h2>
+      <form id="login-form" class="form">
+        <label>Email<input name="email" type="email" required></label>
+        <label>Password<input name="password" type="password" required></label>
+        <button class="btn" type="submit">Log in</button>
+        <p>No account? <a href="/register" id="link-register">Register</a></p>
+      </form>
+    </section>
+
+    <section id="view-register" class="hidden">
+      <h2>Create your account</h2>
+      <form id="register-form" class="form">
+        <label>Name<input name="name" required></label>
+        <label>Email<input name="email" type="email" required></label>
+        <label>Password<input name="password" type="password" required></label>
+        <button class="btn" type="submit">Register</button>
+      </form>
+    </section>
+
+    <section id="view-dashboard" class="hidden">
+      <h2>My Progress</h2>
+      <ul id="progress-list" class="card-list"></ul>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>Built as a learning demo. Not affiliated with Khan Academy.</p>
+    </div>
+  </footer>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>
