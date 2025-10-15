@@ -8,7 +8,11 @@ import morgan from 'morgan';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import bcrypt from 'bcryptjs';
+import passport from 'passport';
+import { Strategy as GoogleStrategy } from 'passport-google-oauth20';
+import SQLiteStoreFactory from 'connect-sqlite3';
 import { db, run, get, all, init } from './src/db.js';
+import { calculateNewStreak, toDateStr } from './src/gamification.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -19,8 +23,14 @@ const app = express();
 app.use(morgan('dev'));
 app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({ extended: true }));
+
+const SQLiteStore = SQLiteStoreFactory(session);
 app.use(
   session({
+    store: new SQLiteStore({
+      db: 'sessions.sqlite',
+      dir: path.join(__dirname, 'data')
+    }),
     secret: process.env.SESSION_SECRET || 'dev_secret_change_me',
     resave: false,
     saveUninitialized: false,
@@ -32,6 +42,65 @@ app.use(
     }
   })
 );
+
+// Passport (Google OAuth)
+app.use(passport.initialize());
+app.use(passport.session());
+
+passport.serializeUser((user, done) => done(null, user));
+passport.deserializeUser((obj, done) => done(null, obj));
+
+if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
+  passport.use(
+    new GoogleStrategy(
+      {
+        clientID: process.env.GOOGLE_CLIENT_ID,
+        clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+        callbackURL: process.env.GOOGLE_CALLBACK_URL || 'http://localhost:3000/auth/google/callback'
+      },
+      async (_accessToken, _refreshToken, profile, done) => {
+        try {
+          const provider = 'google';
+          const oauthId = profile.id;
+          let user = await get('SELECT id, name, email, role FROM users WHERE oauth_provider = ? AND oauth_id = ?', [
+            provider,
+            oauthId
+          ]);
+          if (!user) {
+            // try matching by email
+            const email = (profile.emails?.[0]?.value || '').toLowerCase();
+            const existing = email ? await get('SELECT id, name, email, role FROM users WHERE email = ?', [email]) : null;
+            if (existing) {
+              await run('UPDATE users SET oauth_provider=?, oauth_id=? WHERE id=?', [provider, oauthId, existing.id]);
+              user = existing;
+            } else {
+              const name = profile.displayName || 'User';
+              const result = await run(
+                'INSERT INTO users (name, email, password_hash, role, oauth_provider, oauth_id) VALUES (?, ?, NULL, ?, ?, ?)',
+                [name, email || `${oauthId}@google.local`, 'student', provider, oauthId]
+              );
+              user = { id: result.lastID, name, email, role: 'student' };
+            }
+          }
+          done(null, user);
+        } catch (err) {
+          done(err);
+        }
+      }
+    )
+  );
+
+  app.get('/auth/google', passport.authenticate('google', { scope: ['profile', 'email'] }));
+  app.get(
+    '/auth/google/callback',
+    passport.authenticate('google', { failureRedirect: '/login' }),
+    (req, res) => {
+      // Attach to our existing session.user
+      req.session.user = req.user;
+      res.redirect('/dashboard');
+    }
+  );
+}
 
 // Serve static
 app.use(express.static(path.join(__dirname, 'public')));
@@ -175,6 +244,66 @@ app.post('/api/exercises/:exerciseId/submit', requireAuth, async (req, res) => {
          ON CONFLICT(user_id, lesson_id) DO UPDATE SET status='completed', completed_at=CURRENT_TIMESTAMP`,
         [req.session.user.id, exercise.lesson_id]
       );
+
+      // Badge for completing a lesson
+      const existingBadge = await get(
+        `SELECT id FROM badges WHERE user_id = ? AND badge = ?`,
+        [req.session.user.id, `Lesson Master: ${exercise.lesson_id}`]
+      );
+      if (!existingBadge) {
+        await run(`INSERT INTO badges (user_id, badge) VALUES (?, ?)`, [
+          req.session.user.id,
+          `Lesson Master: ${exercise.lesson_id}`
+        ]);
+      }
+    }
+
+    // Gamification: update points and streak for correct answers
+    if (isCorrect) {
+      await run(
+        `INSERT INTO user_stats (user_id, points, streak_count, last_active_date)
+         VALUES (?, 0, 0, NULL)
+         ON CONFLICT(user_id) DO NOTHING`,
+        [req.session.user.id]
+      ).catch(() => {});
+      const stats = await get('SELECT points, streak_count, last_active_date FROM user_stats WHERE user_id = ?', [
+        req.session.user.id
+      ]);
+      const now = new Date();
+      const { streak, lastActive } = calculateNewStreak(stats?.last_active_date, now);
+      let newPoints = (stats?.points || 0) + 10;
+      if (streak === 'increment') {
+        await run(
+          'UPDATE user_stats SET points = ?, streak_count = streak_count + 1, last_active_date = ? WHERE user_id = ?',
+          [newPoints, toDateStr(now), req.session.user.id]
+        );
+      } else if (streak === null) {
+        await run('UPDATE user_stats SET points = ?, last_active_date = ? WHERE user_id = ?', [
+          newPoints,
+          toDateStr(now),
+          req.session.user.id
+        ]);
+      } else {
+        await run('UPDATE user_stats SET points = ?, streak_count = ?, last_active_date = ? WHERE user_id = ?', [
+          newPoints,
+          streak,
+          lastActive,
+          req.session.user.id
+        ]);
+      }
+
+      // First correct badge
+      const anyCorrect = await get(
+        `SELECT id FROM submissions WHERE user_id = ? AND is_correct = 1 LIMIT 1`,
+        [req.session.user.id]
+      );
+      const hasFirstBadge = await get(
+        `SELECT id FROM badges WHERE user_id = ? AND badge = 'First Correct'`,
+        [req.session.user.id]
+      );
+      if (anyCorrect && !hasFirstBadge) {
+        await run(`INSERT INTO badges (user_id, badge) VALUES (?, 'First Correct')`, [req.session.user.id]);
+      }
     }
 
     res.json({ correct: isCorrect });
@@ -203,6 +332,22 @@ app.get('/api/me/progress', requireAuth, async (req, res) => {
   }
 });
 
+app.get('/api/me/stats', requireAuth, async (req, res) => {
+  try {
+    const stats =
+      (await get('SELECT points, streak_count, last_active_date FROM user_stats WHERE user_id = ?', [
+        req.session.user.id
+      ])) || { points: 0, streak_count: 0, last_active_date: null };
+    const badges = await all('SELECT badge, awarded_at FROM badges WHERE user_id = ? ORDER BY awarded_at DESC', [
+      req.session.user.id
+    ]);
+    res.json({ stats, badges });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: 'Failed to fetch stats' });
+  }
+});
+
 // Admin minimal CRUD (create course, lesson, exercise) - simplistic auth check
 function requireAdmin(req, res, next) {
   if (!req.session.user || req.session.user.role !== 'admin') {
@@ -223,11 +368,11 @@ app.post('/api/admin/courses', requireAdmin, async (req, res) => {
 });
 
 app.post('/api/admin/lessons', requireAdmin, async (req, res) => {
-  const { course_id, title, content, position } = req.body;
+  const { course_id, title, content, position, video_url } = req.body;
   if (!course_id || !title) return res.status(400).json({ error: 'Missing fields' });
   const result = await run(
-    'INSERT INTO lessons (course_id, title, content, position) VALUES (?, ?, ?, ?)',
-    [course_id, title, content || '', position || 1]
+    'INSERT INTO lessons (course_id, title, content, video_url, position) VALUES (?, ?, ?, ?, ?)',
+    [course_id, title, content || '', video_url || null, position || 1]
   );
   const lesson = await get('SELECT * FROM lessons WHERE id = ?', [result.lastID]);
   res.json({ lesson });
@@ -245,7 +390,7 @@ app.post('/api/admin/exercises', requireAdmin, async (req, res) => {
 });
 
 // Fallback to index.html for simple navigation pages
-app.get(['/courses', '/course', '/lesson', '/login', '/register', '/dashboard'], (req, res) => {
+app.get(['/courses', '/course', '/lesson', '/login', '/register', '/dashboard', '/admin'], (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 

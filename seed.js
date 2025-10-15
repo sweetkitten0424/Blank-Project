@@ -29,7 +29,7 @@ async function seed() {
   const courseId = (await get('SELECT id FROM courses WHERE title = ?', ['Algebra Basics'])).id;
 
   // Lessons
-  await run(`INSERT INTO lessons (course_id, title, content, position) VALUES (?, ?, ?, ?)`, [
+  await run(`INSERT INTO lessons (course_id, title, content, video_url, position) VALUES (?, ?, ?, ?, ?)`, [
     courseId,
     'Variables and Expressions',
     `
@@ -37,15 +37,17 @@ async function seed() {
       <p>Variables are symbols that represent numbers. Expressions are combinations of numbers, variables, and operations.</p>
       <p>Example: 3x + 5</p>
     `,
+    'https://www.youtube.com/embed/ukgG9SX7X5g',
     1
   ]);
-  await run(`INSERT INTO lessons (course_id, title, content, position) VALUES (?, ?, ?, ?)`, [
+  await run(`INSERT INTO lessons (course_id, title, content, video_url, position) VALUES (?, ?, ?, ?, ?)`, [
     courseId,
     'Solving Simple Equations',
     `
       <h2>Solving Simple Equations</h2>
       <p>To solve x + 3 = 7, subtract 3 from both sides: x = 4.</p>
     `,
+    null,
     2
   ]);
 

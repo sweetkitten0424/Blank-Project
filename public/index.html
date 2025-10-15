@@ -5,6 +5,8 @@
   <title>Khan Academy Clone</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link href="/styles.css" rel="stylesheet">
+  <!-- Quill editor (for admin rich text) -->
+  <link href="https://cdn.jsdelivr.net/npm/quill@1.3.7/dist/quill.snow.css" rel="stylesheet">
 </head>
 <body>
   <header class="site-header">
@@ -13,6 +15,7 @@
       <nav class="nav">
         <a href="/courses">Courses</a>
         <a href="/dashboard" id="nav-dashboard" class="hidden">My Progress</a>
+        <a href="/admin" id="nav-admin" class="hidden">Admin</a>
         <a href="/login" id="nav-login">Log in</a>
         <button id="btn-logout" class="btn secondary hidden">Log out</button>
       </nav>
@@ -33,6 +36,7 @@
 
     <section id="view-lesson" class="hidden">
       <div id="lesson-detail"></div>
+      <div id="lesson-video" style="margin:12px 0;"></div>
       <div id="exercises"></div>
     </section>
 
@@ -44,6 +48,9 @@
         <button class="btn" type="submit">Log in</button>
         <p>No account? <a href="/register" id="link-register">Register</a></p>
       </form>
+      <div style="margin-top:10px">
+        <a class="btn" href="/auth/google">Continue with Google</a>
+      </div>
     </section>
 
     <section id="view-register" class="hidden">
@@ -58,7 +65,56 @@
 
     <section id="view-dashboard" class="hidden">
       <h2>My Progress</h2>
+      <div id="stats" class="card" style="margin-bottom:12px;"></div>
       <ul id="progress-list" class="card-list"></ul>
+      <div id="badges" class="grid" style="margin-top:12px;"></div>
+    </section>
+
+    <section id="view-admin" class="hidden">
+      <h2>Admin</h2>
+
+      <div class="card">
+        <h3>Create Course</h3>
+        <form id="form-course" class="form">
+          <label>Title<input name="title" required></label>
+          <label>Subject<input name="subject"></label>
+          <label>Description<textarea name="description" rows="3" style="width:100%;padding:10px;border-radius:10px;background:#0c1a30;border:1px solid #17315f;color:#e7efff"></textarea></label>
+          <button class="btn" type="submit">Create Course</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h3>Create Lesson</h3>
+        <form id="form-lesson" class="form">
+          <label>Course ID<input name="course_id" required></label>
+          <label>Title<input name="title" required></label>
+          <label>Video URL (YouTube/Vimeo/embed)<input name="video_url"></label>
+          <label>Position<input name="position" type="number" value="1"></label>
+          <div>
+            <div id="editor" style="height:200px;background:#fff;color:#000"></div>
+            <input type="hidden" name="content" id="lesson-content">
+          </div>
+          <button class="btn" type="submit">Create Lesson</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h3>Create Exercise</h3>
+        <form id="form-exercise" class="form">
+          <label>Lesson ID<input name="lesson_id" required></label>
+          <label>Prompt<textarea name="prompt" rows="3" style="width:100%;padding:10px;border-radius:10px;background:#0c1a30;border:1px solid #17315f;color:#e7efff"></textarea></label>
+          <label>Type
+            <select name="type">
+              <option value="multiple_choice">Multiple Choice</option>
+              <option value="short_answer">Short Answer</option>
+              <option value="numeric">Numeric</option>
+            </select>
+          </label>
+          <label>Choices (comma-separated for MCQ)<input name="choices"></label>
+          <label>Correct Answer<input name="correct_answer" required></label>
+          <button class="btn" type="submit">Create Exercise</button>
+        </form>
+      </div>
     </section>
   </main>
 
@@ -68,6 +124,8 @@
     </div>
   </footer>
 
+  <!-- Quill -->
+  <script src="https://cdn.jsdelivr.net/npm/quill@1.3.7/dist/quill.min.js"></script>
   <script src="/app.js" defer></script>
 </body>
 </html>

@@ -5,22 +5,33 @@ const views = {
   lesson: document.getElementById('view-lesson'),
   login: document.getElementById('view-login'),
   register: document.getElementById('view-register'),
-  dashboard: document.getElementById('view-dashboard')
+  dashboard: document.getElementById('view-dashboard'),
+  admin: document.getElementById('view-admin')
 };
 
 const coursesGrid = document.getElementById('courses-grid');
 const courseDetail = document.getElementById('course-detail');
 const lessonsList = document.getElementById('lessons-list');
 const lessonDetail = document.getElementById('lesson-detail');
+const lessonVideo = document.getElementById('lesson-video');
 const exercisesEl = document.getElementById('exercises');
 const progressList = document.getElementById('progress-list');
+const statsEl = document.getElementById('stats');
+const badgesEl = document.getElementById('badges');
 
 const navLogin = document.getElementById('nav-login');
 const navDashboard = document.getElementById('nav-dashboard');
+const navAdmin = document.getElementById('nav-admin');
 const btnLogout = document.getElementById('btn-logout');
 
 const loginForm = document.getElementById('login-form');
 const registerForm = document.getElementById('register-form');
+
+const formCourse = document.getElementById('form-course');
+const formLesson = document.getElementById('form-lesson');
+const formExercise = document.getElementById('form-exercise');
+
+let quill;
 
 let currentUser = null;
 
@@ -46,10 +57,13 @@ function setNav(user) {
     navLogin.classList.add('hidden');
     navDashboard.classList.remove('hidden');
     btnLogout.classList.remove('hidden');
+    if (user.role === 'admin') navAdmin.classList.remove('hidden');
+    else navAdmin.classList.add('hidden');
   } else {
     navLogin.classList.remove('hidden');
     navDashboard.classList.add('hidden');
     btnLogout.classList.add('hidden');
+    navAdmin.classList.add('hidden');
   }
 }
 
@@ -134,6 +148,7 @@ async function renderLesson(id) {
   show('lesson');
   lessonDetail.innerHTML = '<div class="card">Loading lesson...</div>';
   exercisesEl.innerHTML = '';
+  lessonVideo.innerHTML = '';
   try {
     const { lesson, exercises } = await api(`/api/lessons/${id}`);
     lessonDetail.innerHTML = `
@@ -142,6 +157,15 @@ async function renderLesson(id) {
         <div>${lesson.content || ''}</div>
       </div>
     `;
+    if (lesson.video_url) {
+      lessonVideo.innerHTML = `
+        <div class="card">
+          <div style="position:relative;padding-bottom:56.25%;height:0;overflow:hidden;border-radius:12px;">
+            <iframe src="${escapeAttr(lesson.video_url)}" frameborder="0" allowfullscreen style="position:absolute;top:0;left:0;width:100%;height:100%"></iframe>
+          </div>
+        </div>
+      `;
+    }
     if (!exercises.length) {
       exercisesEl.innerHTML = '<p>No exercises for this lesson yet.</p>';
       return;
@@ -222,25 +246,57 @@ async function renderDashboard() {
     return;
   }
   show('dashboard');
-  progressList.innerHTML = '<li class="card">Loading...</li>';
+  statsEl.innerHTML = 'Loading stats...';
+  progressList.innerHTML = '<li class="card">Loading progress...</li>';
   try {
-    const { progress } = await api('/api/me/progress');
+    const [{ progress }, { stats, badges }] = await Promise.all([
+      api('/api/me/progress'),
+      api('/api/me/stats')
+    ]);
+
+    statsEl.innerHTML = `
+      <div><strong>Points:</strong> ${stats.points} &nbsp; <strong>Streak:</strong> ${stats.streak_count} day(s)</div>
+      <div><small>Last active: ${stats.last_active_date || '—'}</small></div>
+    `;
+
     if (!progress.length) {
       progressList.innerHTML = '<li class="card">No completed lessons yet. Keep going!</li>';
-      return;
+    } else {
+      progressList.innerHTML = progress
+        .map(
+          (p) => `
+          <li class="card">
+            <div><strong>${escapeHtml(p.lesson_title)}</strong></div>
+            <div class="muted">${escapeHtml(p.course_title)}</div>
+            <div><small>${p.status} at ${new Date(p.completed_at).toLocaleString()}</small></div>
+          </li>`
+        )
+        .join('');
     }
-    progressList.innerHTML = progress
+
+    badgesEl.innerHTML = (badges || [])
       .map(
-        (p) => `
-        <li class="card">
-          <div><strong>${escapeHtml(p.lesson_title)}</strong></div>
-          <div class="muted">${escapeHtml(p.course_title)}</div>
-          <div><small>${p.status} at ${new Date(p.completed_at).toLocaleString()}</small></div>
-        </li>`
+        (b) => `
+        <div class="card">
+          <strong>${escapeHtml(b.badge)}</strong>
+          <div><small>${new Date(b.awarded_at).toLocaleDateString()}</small></div>
+        </div>
+      `
       )
       .join('');
   } catch (e) {
     progressList.innerHTML = `<li class="card" style="color:#ff6d83">${e.message}</li>`;
+  }
+}
+
+async function renderAdmin() {
+  if (!currentUser || currentUser.role !== 'admin') {
+    navigate('/login');
+    return;
+  }
+  show('admin');
+  if (!quill) {
+    quill = new Quill('#editor', { theme: 'snow' });
   }
 }
 
@@ -300,6 +356,63 @@ btnLogout?.addEventListener('click', async () => {
   }
 });
 
+// Admin forms
+if (formCourse) {
+  formCourse.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(formCourse));
+    try {
+      const payload = { ...data };
+      await api('/api/admin/courses', { method: 'POST', body: JSON.stringify(payload) });
+      alert('Course created');
+      formCourse.reset();
+    } catch (err) {
+      alert(err.message);
+    }
+  });
+}
+
+if (formLesson) {
+  formLesson.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(formLesson));
+    try {
+      const payload = {
+        ...data,
+        position: Number(data.position || 1),
+        content: quill ? quill.root.innerHTML : data.content
+      };
+      await api('/api/admin/lessons', { method: 'POST', body: JSON.stringify(payload) });
+      alert('Lesson created');
+      formLesson.reset();
+      quill && (quill.root.innerHTML = '');
+    } catch (err) {
+      alert(err.message);
+    }
+  });
+}
+
+if (formExercise) {
+  formExercise.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(formExercise));
+    try {
+      const payload = {
+        lesson_id: data.lesson_id,
+        prompt: data.prompt,
+        type: data.type,
+        choices: data.type === 'multiple_choice' ? (data.choices ? data.choices.split(',').map((s) => s.trim()) : []) : null,
+        correct_answer: data.correct_answer
+      };
+      await api('/api/admin/exercises', { method: 'POST', body: JSON.stringify(payload) });
+      alert('Exercise created');
+      formExercise.reset();
+    } catch (err) {
+      alert(err.message);
+    }
+  });
+}
+
 // Router
 function route() {
   const url = new URL(location.href);
@@ -310,6 +423,7 @@ function route() {
   if (path === '/login') return renderLogin();
   if (path === '/register') return renderRegister();
   if (path === '/dashboard') return renderDashboard();
+  if (path === '/admin') return renderAdmin();
   return renderHome();
 }
 

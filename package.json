@@ -8,7 +8,8 @@
   "scripts": {
     "dev": "NODE_ENV=development node server.js",
     "start": "NODE_ENV=production node server.js",
-    "seed": "node seed.js"
+    "seed": "node seed.js",
+    "test": "node tests/run-tests.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
@@ -17,6 +18,9 @@
     "express-session": "^1.17.3",
     "morgan": "^1.10.0",
     "sqlite3": "^5.1.7",
-    "uuid": "^9.0.1"
+    "uuid": "^9.0.1",
+    "connect-sqlite3": "^0.9.15",
+    "passport": "^0.7.0",
+    "passport-google-oauth20": "^2.0.0"
   }
 }

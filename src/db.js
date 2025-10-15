@@ -40,6 +40,14 @@ export function all(sql, params = []) {
   });
 }
 
+async function tryAlter(sql) {
+  try {
+    await run(sql);
+  } catch (_) {
+    // ignore if column exists or table already altered
+  }
+}
+
 export async function init() {
   // Schema
   await run(`
@@ -51,8 +59,10 @@ export async function init() {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL,
       email TEXT NOT NULL UNIQUE,
-      password_hash TEXT NOT NULL,
+      password_hash TEXT,
       role TEXT NOT NULL DEFAULT 'student',
+      oauth_provider TEXT,
+      oauth_id TEXT,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     );
   `);
@@ -73,6 +83,7 @@ export async function init() {
       course_id INTEGER NOT NULL,
       title TEXT NOT NULL,
       content TEXT,
+      video_url TEXT,
       position INTEGER DEFAULT 1,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       FOREIGN KEY(course_id) REFERENCES courses(id) ON DELETE CASCADE
@@ -115,4 +126,30 @@ export async function init() {
       FOREIGN KEY(lesson_id) REFERENCES lessons(id) ON DELETE CASCADE
     );
   `);
+
+  // Gamification: user_stats and badges
+  await run(`
+    CREATE TABLE IF NOT EXISTS user_stats (
+      user_id INTEGER PRIMARY KEY,
+      points INTEGER NOT NULL DEFAULT 0,
+      streak_count INTEGER NOT NULL DEFAULT 0,
+      last_active_date TEXT,
+      FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+  `);
+
+  await run(`
+    CREATE TABLE IF NOT EXISTS badges (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      badge TEXT NOT NULL,
+      awarded_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+  `);
+
+  // Lightweight migrations for existing DBs
+  await tryAlter(`ALTER TABLE users ADD COLUMN oauth_provider TEXT;`);
+  await tryAlter(`ALTER TABLE users ADD COLUMN oauth_id TEXT;`);
+  await tryAlter(`ALTER TABLE lessons ADD COLUMN video_url TEXT;`);
 }
