@@ -6,6 +6,7 @@
   --accent: #6dc5ff;
   --accent-2: #9fffc7;
   --danger: #ff6d83;
+  --shadow: rgba(0,0,0,0.25);
 }
 
 * { box-sizing: border-box; }
@@ -13,7 +14,7 @@
 body {
   margin: 0;
   font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
-  background: linear-gradient(180deg, #0a1220 0%, #0b1423 100%);
+  background: radial-gradient(120% 120% at 0 0, #0a1220 0%, #0b1423 60%);
   color: var(--text);
 }
 
@@ -26,10 +27,16 @@ body {
 .site-header {
   position: sticky;
   top: 0;
-  background: rgba(11, 20, 35, 0.8);
+  background: rgba(11, 20, 35, 0.6);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid #142544;
   z-index: 10;
+  animation: slideDown 400ms ease-out both;
+}
+
+@keyframes slideDown {
+  from { transform: translateY(-8px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
 }
 
 .header-inner {
@@ -49,7 +56,9 @@ body {
   margin-left: 12px;
   color: var(--muted);
   text-decoration: none;
+  transition: color .2s ease;
 }
+.nav a:hover { color: var(--accent-2); }
 
 .btn {
   background: linear-gradient(135deg, var(--accent), #5091ff);
@@ -59,7 +68,11 @@ body {
   border: 0;
   font-weight: 700;
   cursor: pointer;
+  box-shadow: 0 8px 16px var(--shadow);
+  transition: transform .12s ease, box-shadow .2s ease, filter .2s ease;
 }
+.btn:hover { transform: translateY(-1px); filter: brightness(1.05); }
+.btn:active { transform: translateY(0); box-shadow: 0 4px 10px var(--shadow); }
 .btn.secondary {
   background: #1a2b4d;
   color: var(--text);
@@ -83,7 +96,13 @@ body {
   border: 1px solid #16315d;
   border-radius: 14px;
   padding: 16px;
-  box-shadow: 0 10px 24px rgba(0,0,0,0.25);
+  box-shadow: 0 10px 24px var(--shadow);
+  transition: transform .15s ease, box-shadow .2s ease, border-color .2s ease;
+}
+.card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 28px var(--shadow);
+  border-color: #2756a1;
 }
 
 .card h3 { margin: 8px 0; }
@@ -102,7 +121,7 @@ body {
 .form {
   display: grid;
   gap: 10px;
-  max-width: 420px;
+  max-width: 640px;
 }
 .form label {
   display: grid;
@@ -110,7 +129,7 @@ body {
   color: var(--muted);
   font-size: 14px;
 }
-.form input {
+.form input, .form select, .form textarea {
   padding: 10px 12px;
   background: #0c1a30;
   border: 1px solid #17315f;
@@ -124,6 +143,11 @@ body {
   border-radius: 12px;
   background: #0f1e36;
   border: 1px solid #1a396e;
+  animation: fadeIn .25s ease both;
+}
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 .exercise h4 { margin: 0 0 10px; }
 .exercise .choices { display: grid; gap: 8px; }
@@ -146,4 +170,20 @@ body {
   color: var(--muted);
   margin-top: 40px;
   text-align: center;
+}
+
+/* Admin lists */
+.list {
+  display: grid;
+  gap: 8px;
+}
+.list .row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  align-items: center;
+}
+.row .actions {
+  display: flex;
+  gap: 6px;
 }
