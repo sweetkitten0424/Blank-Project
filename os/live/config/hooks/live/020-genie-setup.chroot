@@ -99,8 +99,8 @@ exec gamemoderun steam "$@"
 EOS
 chmod +x /usr/local/bin/genie-steam
 
-# Simple KDE defaults
-mkdir -p "$SKEL/.config" "$SKEL/Desktop"
+# Simple KDE defaults and theming
+mkdir -p "$SKEL/.config" "$SKEL/Desktop" "$SKEL/.config/Kvantum"
 cat >"$SKEL/.config/kdeglobals" <<'EOF'
 [$Version]
 update_info=filepicker.upd:filepicker-remove-old-actions
@@ -108,12 +108,27 @@ update_info=filepicker.upd:filepicker-remove-old-actions
 [General]
 ColorScheme=BreezeDark
 
+[KDE]
+widgetStyle=kvantum
+
 [Icons]
-Theme=breeze-dark
+Theme=Papirus-Dark
 
 [WM]
 activeBackground=#1e293b
 inactiveBackground=#0f172a
+EOF
+
+# Cursor theme for user session
+cat >"$SKEL/.config/kcminputrc" <<'EOF'
+[Mouse]
+cursorTheme=Bibata-Modern-Classic
+EOF
+
+# Kvantum theme selection (requires kvantum-themes)
+cat >"$SKEL/.config/Kvantum/kvantum.kvconfig" <<'EOF'
+[General]
+theme=KvArcDark
 EOF
 
 # Add desktop shortcuts

@@ -21,6 +21,13 @@ fonts-inter
 xdg-desktop-portal
 xdg-desktop-portal-kde
 
+# Theming: Kvantum engine, themes, icons, cursors
+qt5-style-kvantum
+qt6-style-kvantum
+kvantum-themes
+papirus-icon-theme
+bibata-cursor-theme
+
 # Core apps
 konsole
 dolphin
