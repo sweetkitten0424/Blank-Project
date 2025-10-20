@@ -20,6 +20,24 @@ firefox-esr
 gnome-disk-utility
 neofetch
 
+# Windows app compatibility (base; more installed via hook)
+wine
+wine64
+winetricks
+cabextract
+p7zip-full
+winbind
+
+# Graphics/Vulkan (64-bit here; 32-bit via hook)
+libvulkan1
+mesa-vulkan-drivers
+vulkan-tools
+
+# Game/launcher helpers (optional; Bottles via Flatpak in hook)
+lutris
+flatpak
+plasma-discover-backend-flatpak
+
 # Installer for live session
 live-installer
 debian-installer-launcher

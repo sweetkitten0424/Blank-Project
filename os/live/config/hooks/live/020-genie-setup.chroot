@@ -28,9 +28,37 @@ if command -v plymouth-set-default-theme >/dev/null 2>&1; then
   plymouth-set-default-theme breeze -R || true
 fi
 
+# Enable multiarch for 32-bit Windows apps and install i386 bits
+dpkg --add-architecture i386
+apt-get update
+DEBIAN_FRONTEND=noninteractive apt-get install -y \
+  wine32:i386 libwine:i386 \
+  libvulkan1:i386 mesa-vulkan-drivers:i386 \
+  winetricks cabextract p7zip-full winbind
+
+# Optional: preconfigure DXVK/VKD3D via winetricks for the live user on first login.
+# We'll drop a simple helper script into /usr/local/bin for users.
+cat >/usr/local/bin/genieos-win-setup <<'EOS'
+#!/usr/bin/env bash
+set -e
+echo "Setting up a fresh WINEPREFIX with DXVK and corefonts..."
+export WINEPREFIX="$HOME/.wine"
+wineboot -i || true
+winetricks -q dxvk corefonts || true
+echo "Done."
+EOS
+chmod +x /usr/local/bin/genieos-win-setup
+
+# Flatpak + Flathub and Bottles (GUI manager for Wine)
+if command -v flatpak >/dev/null 2>&1; then
+  flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo || true
+  # System-wide install reduces first-boot steps; this may increase ISO size.
+  flatpak -y install flathub com.usebottles.bottles || true
+fi
+
 # Simple KDE defaults
 SKEL="/etc/skel"
-mkdir -p "$SKEL/.config"
+mkdir -p "$SKEL/.config" "$SKEL/Desktop"
 cat >"$SKEL/.config/kdeglobals" <<'EOF'
 [$Version]
 update_info=filepicker.upd:filepicker-remove-old-actions
@@ -45,6 +73,31 @@ Theme=breeze-dark
 activeBackground=#1e293b
 inactiveBackground=#0f172a
 EOF
+
+# Add desktop shortcuts for running Windows apps via Bottles or Wine
+cat >"$SKEL/Desktop/Bottles.desktop" <<'EOF'
+[Desktop Entry]
+Name=Bottles (Windows Apps)
+Comment=Run and manage Windows applications
+Exec=flatpak run --branch=stable --arch=x86_64 com.usebottles.bottles
+Icon=com.usebottles.bottles
+Terminal=false
+Type=Application
+Categories=Utility;
+EOF
+chmod +x "$SKEL/Desktop/Bottles.desktop"
+
+cat >"$SKEL/Desktop/GenieOS Wine Setup.desktop" <<'EOF'
+[Desktop Entry]
+Name=GenieOS Wine Setup
+Comment=Prepare Wine prefix with DXVK and core fonts
+Exec=/usr/local/bin/genieos-win-setup
+Icon=wine
+Terminal=true
+Type=Application
+Categories=Utility;
+EOF
+chmod +x "$SKEL/Desktop/GenieOS Wine Setup.desktop"
 
 # Set a simple wallpaper color (users can change later)
 mkdir -p "$SKEL/Pictures"
