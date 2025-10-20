@@ -3,13 +3,13 @@ ubuntu-standard
 casper
 ubuntu-drivers-common
 
-# Desktop and display manager
+# Desktop and display manager (KDE Plasma)
 kde-standard
 plasma-desktop
 sddm
 kdialog
 
-# Themes and utilities (Windows-like look can be refined)
+# Themes and utilities
 breeze
 breeze-gtk-theme
 breeze-cursor-theme
@@ -21,7 +21,7 @@ fonts-inter
 xdg-desktop-portal
 xdg-desktop-portal-kde
 
-# Theming: Kvantum engine, themes, icons, cursors
+# Theming: Kvantum engine, icons, cursors
 qt5-style-kvantum
 qt6-style-kvantum
 kvantum-themes
@@ -63,6 +63,7 @@ ubiquity-frontend-kde
 casper
 
 # Niceties
+nala
 network-manager
 network-manager-gnome
 sudo
@@ -72,63 +73,4 @@ vim
 htop
 
 # Firmware (helps on laptops; can be removed if you need a strict-free build)
-linux-firmwareesktop and display manager (KDE Plasma via Kubuntu meta)
-kubuntu-desktop
-sddm
-kdialog
-
-# Themes and utilities (Windows-like look can be refined)
-breeze
-breeze-gtk-theme
-breeze-cursor-theme
-breeze-icon-theme
-plymouth
-plymouth-themes
-fonts-inter
-
-# Core apps
-konsole
-dolphin
-kate
-snapd
-firefox
-gnome-disk-utility
-neofetch
-
-# Windows app compatibility (base; more installed via hook)
-wine
-wine64
-winetricks
-cabextract
-p7zip-full
-winbind
-
-# Graphics/Vulkan (64-bit here; 32-bit via hook)
-libvulkan1
-mesa-vulkan-drivers
-vulkan-tools
-
-# Game/launcher helpers (Bottles/ProtonUp/Steam Flatpak via hook too)
-lutris
-flatpak
-plasma-discover-backend-flatpak
-
-# Controller and device support
-steam-devices
-game-devices-udev
-joystick
-
-# Installer (Calamares GUI)
-calamares
-
-# Niceties
-network-manager
-network-manager-gnome
-sudo
-curl
-git
-vim
-htop
-
-# Firmware (helps on laptops)
 linux-firmware

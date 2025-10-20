@@ -220,3 +220,36 @@ chmod +x "$SKEL/Desktop/ProtonUp-Qt.desktop"
 # Set a simple wallpaper color (users can change later)
 mkdir -p "$SKEL/Pictures"
 # No binary assets added here; users can customize post-install
+
+# Make nala the default for interactive shells
+cat >/etc/profile.d/90-nala-aliases.sh <<'EOF'
+# Prefer nala frontend for APT in interactive shells
+if [ -t 1 ]; then
+  alias apt='nala'
+  alias apt-get='nala'
+  alias apt-cache='nala'
+fi
+EOF
+chmod 644 /etc/profile.d/90-nala-aliases.sh
+
+# Also add to default user shells
+{
+  echo ''
+  echo '# Prefer nala for APT commands'
+  echo "if [ -t 1 ]; then"
+  echo "  alias apt='nala'"
+  echo "  alias apt-get='nala'"
+  echo "  alias apt-cache='nala'"
+  echo "fi"
+} >> "$SKEL/.bashrc"
+
+# Zsh default, if user switches later
+mkdir -p "$SKEL/.config/zsh"
+{
+  echo '# Prefer nala for APT commands'
+  echo "if [ -t 1 ]; then"
+  echo "  alias apt='nala'"
+  echo "  alias apt-get='nala'"
+  echo "  alias apt-cache='nala'"
+  echo "fi"
+} >> "$SKEL/.zshrc" || true
