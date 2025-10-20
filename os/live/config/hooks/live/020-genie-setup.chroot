@@ -36,8 +36,12 @@ DEBIAN_FRONTEND=noninteractive apt-get install -y \
   libvulkan1:i386 mesa-vulkan-drivers:i386 \
   winetricks cabextract p7zip-full winbind
 
+# Gaming stack: Steam (native), Gamemode, MangoHud
+DEBIAN_FRONTEND=noninteractive apt-get install -y \
+  steam-installer gamemode libgamemode0 mangohud
+
 # Optional: preconfigure DXVK/VKD3D via winetricks for the live user on first login.
-# We'll drop a simple helper script into /usr/local/bin for users.
+# We'll drop helper scripts into /usr/local/bin for users.
 cat >/usr/local/bin/genieos-win-setup <<'EOS'
 #!/usr/bin/env bash
 set -e
@@ -49,11 +53,26 @@ echo "Done."
 EOS
 chmod +x /usr/local/bin/genieos-win-setup
 
-# Flatpak + Flathub and Bottles (GUI manager for Wine)
+cat >/usr/local/bin/genieos-win-runtimes <<'EOS'
+#!/usr/bin/env bash
+set -e
+echo "Installing common Windows redistributables into default Wine prefix..."
+export WINEPREFIX="$HOME/.wine"
+wineboot -i || true
+# vcrun can be large; install selectively as needed
+winetricks -q vcrun2013 vcrun2015 vcrun2019 vcrun2022 || true
+echo "You can also install dotnet48 or other components with: winetricks -q dotnet48"
+EOS
+chmod +x /usr/local/bin/genieos-win-runtimes
+
+# Flatpak + Flathub, Bottles (Wine manager), ProtonUp-Qt (Proton-GE manager), Steam (Flatpak alt)
 if command -v flatpak >/dev/null 2>&1; then
   flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo || true
   # System-wide install reduces first-boot steps; this may increase ISO size.
   flatpak -y install flathub com.usebottles.bottles || true
+  flatpak -y install flathub net.davidotek.pupgui2 || true
+  # We install native steam via apt; Flatpak alternative:
+  # flatpak -y install flathub com.valvesoftware.Steam || true
 fi
 
 # Simple KDE defaults
@@ -98,6 +117,43 @@ Type=Application
 Categories=Utility;
 EOF
 chmod +x "$SKEL/Desktop/GenieOS Wine Setup.desktop"
+
+cat >"$SKEL/Desktop/GenieOS Win Runtimes.desktop" <<'EOF'
+[Desktop Entry]
+Name=GenieOS Win Runtimes
+Comment=Install common VC++ redistributables into Wine prefix
+Exec=/usr/local/bin/genieos-win-runtimes
+Icon=wine
+Terminal=true
+Type=Application
+Categories=Utility;
+EOF
+chmod +x "$SKEL/Desktop/GenieOS Win Runtimes.desktop"
+
+# Steam and Proton tools shortcuts
+cat >"$SKEL/Desktop/Steam.desktop" <<'EOF'
+[Desktop Entry]
+Name=Steam
+Comment=Steam game platform with Proton (Windows game compatibility)
+Exec=steam
+Icon=steam
+Terminal=false
+Type=Application
+Categories=Game;
+EOF
+chmod +x "$SKEL/Desktop/Steam.desktop"
+
+cat >"$SKEL/Desktop/ProtonUp-Qt.desktop" <<'EOF'
+[Desktop Entry]
+Name=ProtonUp-Qt (Proton-GE Manager)
+Comment=Install and manage Proton-GE for Steam and Wine
+Exec=flatpak run net.davidotek.pupgui2
+Icon=net.davidotek.pupgui2
+Terminal=false
+Type=Application
+Categories=Utility;
+EOF
+chmod +x "$SKEL/Desktop/ProtonUp-Qt.desktop"
 
 # Set a simple wallpaper color (users can change later)
 mkdir -p "$SKEL/Pictures"

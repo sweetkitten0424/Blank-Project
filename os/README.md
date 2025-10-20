@@ -7,6 +7,7 @@ What you'll get
 - Bootable ISO (BIOS/UEFI)
 - Live session auto-login to KDE Plasma, pre-configured with a Windows-like theme
 - Basic apps (Firefox, File manager, Terminal, text editor)
+- Windows app support via Wine, DXVK, and Bottles (GUI), plus Steam + Proton
 - Installer option (Debian live-installer) to install to disk
 
 Prerequisites (build machine)
@@ -30,6 +31,15 @@ Quick start
    - Use VirtualBox, VMware, QEMU, or Hyper-V and boot the ISO
    - Default live user: genie (no password)
    - Installer: Launch "Install Debian" from the applications menu
+
+Windows app support
+- Wine + winetricks + Vulkan drivers (both 64-bit and 32-bit) are included.
+- Desktop shortcuts:
+  - Bottles (Windows Apps): GUI to install/manage Windows apps.
+  - GenieOS Wine Setup: Initializes a Wine prefix with DXVK and fonts.
+  - GenieOS Win Runtimes: Installs common VC++ redistributables.
+  - Steam and ProtonUp-Qt: Install/manage Proton and Proton-GE for Windows games.
+- GPU drivers: For best results on real hardware, install proprietary drivers (e.g., NVIDIA) post-install.
 
 Notes
 - KDE Plasma is installed with a Win-like theme and some defaults. You can refine the look by adding additional themes or wallpapers to config/includes.chroot and post-install hooks.
