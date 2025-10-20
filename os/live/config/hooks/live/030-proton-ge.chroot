@@ -1,0 +1,29 @@
+#!/bin/sh
+set -eux
+
+# Install Proton-GE system-wide into Steam compatibilitytools.d
+# This runs during chroot build; internet required.
+DEST="/usr/share/steam/compatibilitytools.d"
+mkdir -p "$DEST"
+
+# Try to get latest release tag from GitHub API
+GE_TAG="$(curl -fsSL https://api.github.com/repos/GloriousEggroll/proton-ge-custom/releases/latest | awk -F '\"' '/tag_name/ {print $4; exit}' || true)"
+
+if [ -n "${GE_TAG:-}" ]; then
+  GE_NAME="Proton-${GE_TAG#v}"
+  TARBALL="Proton-${GE_TAG#v}.tar.gz"
+  URL="https://github.com/GloriousEggroll/proton-ge-custom/releases/download/${GE_TAG}/${TARBALL}"
+  echo "Downloading Proton-GE: $URL"
+  curl -fL "$URL" -o "/tmp/${TARBALL}" || true
+  if [ -s "/tmp/${TARBALL}" ]; then
+    tar -C "$DEST" -xzf "/tmp/${TARBALL}" || true
+    rm -f "/tmp/${TARBALL}"
+  else
+    echo "Failed to download Proton-GE tarball."
+  fi
+else
+  echo "Could not determine latest Proton-GE release via API."
+fi
+
+# Ensure permissions
+chmod -R a+rX "$DEST" || true

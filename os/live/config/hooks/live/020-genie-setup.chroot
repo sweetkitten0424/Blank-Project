@@ -65,15 +65,25 @@ echo "You can also install dotnet48 or other components with: winetricks -q dotn
 EOS
 chmod +x /usr/local/bin/genieos-win-runtimes
 
-# Flatpak + Flathub, Bottles (Wine manager), ProtonUp-Qt (Proton-GE manager), Steam (Flatpak alt)
+# Flatpak + Flathub, install Bottles, ProtonUp-Qt, Steam (alt), Heroic
 if command -v flatpak >/dev/null 2>&1; then
   flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo || true
-  # System-wide install reduces first-boot steps; this may increase ISO size.
+  # System-wide installs
   flatpak -y install flathub com.usebottles.bottles || true
   flatpak -y install flathub net.davidotek.pupgui2 || true
-  # We install native steam via apt; Flatpak alternative:
-  # flatpak -y install flathub com.valvesoftware.Steam || true
+  flatpak -y install flathub com.valvesoftware.Steam || true
+  flatpak -y install flathub com.heroicgameslauncher.hgl || true
 fi
+
+# Optimized Steam wrapper (enables GameMode and MangoHud by default)
+cat >/usr/local/bin/genie-steam <<'EOS'
+#!/usr/bin/env bash
+export MANGOHUD=1
+export __GL_THREADED_OPTIMIZATIONS=1
+export DXVK_ASYNC=1
+exec gamemoderun steam "$@"
+EOS
+chmod +x /usr/local/bin/genie-steam
 
 # Simple KDE defaults
 SKEL="/etc/skel"
@@ -93,7 +103,7 @@ activeBackground=#1e293b
 inactiveBackground=#0f172a
 EOF
 
-# Add desktop shortcuts for running Windows apps via Bottles or Wine
+# Add desktop shortcuts
 cat >"$SKEL/Desktop/Bottles.desktop" <<'EOF'
 [Desktop Entry]
 Name=Bottles (Windows Apps)
@@ -105,6 +115,18 @@ Type=Application
 Categories=Utility;
 EOF
 chmod +x "$SKEL/Desktop/Bottles.desktop"
+
+cat >"$SKEL/Desktop/Heroic Games Launcher.desktop" <<'EOF'
+[Desktop Entry]
+Name=Heroic Games Launcher
+Comment=Epic/GOG games with Wine/Proton
+Exec=flatpak run --branch=stable --arch=x86_64 com.heroicgameslauncher.hgl
+Icon=com.heroicgameslauncher.hgl
+Terminal=false
+Type=Application
+Categories=Game;
+EOF
+chmod +x "$SKEL/Desktop/Heroic Games Launcher.desktop"
 
 cat >"$SKEL/Desktop/GenieOS Wine Setup.desktop" <<'EOF'
 [Desktop Entry]
@@ -130,7 +152,7 @@ Categories=Utility;
 EOF
 chmod +x "$SKEL/Desktop/GenieOS Win Runtimes.desktop"
 
-# Steam and Proton tools shortcuts
+# Steam shortcuts (native and optimized)
 cat >"$SKEL/Desktop/Steam.desktop" <<'EOF'
 [Desktop Entry]
 Name=Steam
@@ -142,6 +164,18 @@ Type=Application
 Categories=Game;
 EOF
 chmod +x "$SKEL/Desktop/Steam.desktop"
+
+cat >"$SKEL/Desktop/Steam (Optimized).desktop" <<'EOF'
+[Desktop Entry]
+Name=Steam (Optimized)
+Comment=Steam with GameMode and MangoHud enabled
+Exec=/usr/local/bin/genie-steam
+Icon=steam
+Terminal=false
+Type=Application
+Categories=Game;
+EOF
+chmod +x "$SKEL/Desktop/Steam (Optimized).desktop"
 
 cat >"$SKEL/Desktop/ProtonUp-Qt.desktop" <<'EOF'
 [Desktop Entry]

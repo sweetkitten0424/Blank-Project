@@ -33,10 +33,15 @@ libvulkan1
 mesa-vulkan-drivers
 vulkan-tools
 
-# Game/launcher helpers (optional; Bottles via Flatpak in hook)
+# Game/launcher helpers (Bottles/ProtonUp/Steam Flatpak via hook too)
 lutris
 flatpak
 plasma-discover-backend-flatpak
+
+# Controller and device support
+steam-devices
+game-devices-udev
+joystick
 
 # Installer for live session
 live-installer

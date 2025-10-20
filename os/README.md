@@ -7,7 +7,8 @@ What you'll get
 - Bootable ISO (BIOS/UEFI)
 - Live session auto-login to KDE Plasma, pre-configured with a Windows-like theme
 - Basic apps (Firefox, File manager, Terminal, text editor)
-- Windows app support via Wine, DXVK, and Bottles (GUI), plus Steam + Proton
+- Windows app support: Wine + DXVK + winetricks + Bottles GUI
+- Gaming support: Steam (native), Steam Flatpak, Proton-GE pre-bundled, ProtonUp-Qt, Gamemode, MangoHud, Heroic Games Launcher
 - Installer option (Debian live-installer) to install to disk
 
 Prerequisites (build machine)
@@ -32,31 +33,36 @@ Quick start
    - Default live user: genie (no password)
    - Installer: Launch "Install Debian" from the applications menu
 
-Windows app support
-- Wine + winetricks + Vulkan drivers (both 64-bit and 32-bit) are included.
-- Desktop shortcuts:
-  - Bottles (Windows Apps): GUI to install/manage Windows apps.
-  - GenieOS Wine Setup: Initializes a Wine prefix with DXVK and fonts.
-  - GenieOS Win Runtimes: Installs common VC++ redistributables.
-  - Steam and ProtonUp-Qt: Install/manage Proton and Proton-GE for Windows games.
-- GPU drivers: For best results on real hardware, install proprietary drivers (e.g., NVIDIA) post-install.
+Windows and game support
+- Wine stack: wine/wine64/wine32 (multiarch), winetricks, Vulkan drivers (both 64-bit and 32-bit)
+- Helpers:
+  - Bottles (Flatpak): GUI to install/manage Windows apps
+  - ProtonUp-Qt (Flatpak): install/manage Proton-GE
+  - Proton-GE: downloaded and installed system-wide during build
+  - Gamemode + MangoHud: performance and HUD overlay
+  - Heroic Games Launcher (Flatpak): Epic/GOG launcher with Wine/Proton
+  - Steam (native via apt) + Steam (Flatpak alternative)
+  - Steam (Optimized) launcher: runs Steam with GameMode and MangoHud by default
+- Controller support: steam-devices, game-devices-udev, joystick
+
+Desktop shortcuts
+- Bottles (Windows Apps)
+- Heroic Games Launcher
+- GenieOS Wine Setup (DXVK + fonts)
+- GenieOS Win Runtimes (VC++ redistributables)
+- Steam and Steam (Optimized)
+- ProtonUp-Qt (Proton-GE Manager)
 
 Notes
-- KDE Plasma is installed with a Win-like theme and some defaults. You can refine the look by adding additional themes or wallpapers to config/includes.chroot and post-install hooks.
-- The live-installer is the standard Debian installer triggered from a live session. A full graphical installer (Calamares) is possible but needs more integration; we can add it if you prefer.
+- For best GPU performance on bare metal, install the appropriate graphics drivers post-install (e.g., NVIDIA proprietary).
+- Some apps may need additional winetricks components (e.g., dotnet48). Use Bottles or winetricks as needed.
 
 Customization pointers
 - Packages: os/live/config/package-lists/genieos.list.chroot
+- Hooks: os/live/config/hooks/live/020-genie-setup.chroot (post-setup), os/live/config/hooks/live/030-proton-ge.chroot (Proton-GE)
 - Autologin and display manager: os/live/config/includes.chroot/etc/sddm.conf.d/autologin.conf
 - User defaults (skel): os/live/config/includes.chroot/etc/skel/
-- Post-setup hook (runs in live system build): os/live/config/hooks/live/020-genie-setup.chroot
 
 Troubleshooting
 - If the build fails on a non-Debian host, try building inside a Debian 12 container/VM.
-- You can clean previous outputs with: lb clean --purge
-
-Next steps we can implement on request
-- Add Calamares graphical installer and branding
-- Ship Windows 11-like icon packs, cursors, and Kvantum themes
-- Pre-configure Plasma layout (taskbar, Start-like menu, shortcuts)
-- Create OEM mode and first-run setup wizard
+- Clean previous outputs: lb clean --purge
