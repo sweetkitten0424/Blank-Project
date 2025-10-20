@@ -3,7 +3,67 @@ ubuntu-standard
 casper
 ubuntu-drivers-common
 
-# Desktop and display manager (KDE Plasma via Kubuntu meta)
+# Desktop and display manager
+kde-standard
+plasma-desktop
+sddm
+kdialog
+
+# Themes and utilities (Windows-like look can be refined)
+breeze
+breeze-gtk-theme
+breeze-cursor-theme
+breeze-icon-theme
+plymouth
+plymouth-themes
+fonts-inter
+
+# Core apps
+konsole
+dolphin
+kate
+firefox
+gnome-disk-utility
+neofetch
+
+# Windows app compatibility (base; more installed via hook)
+wine
+wine64
+winetricks
+cabextract
+p7zip-full
+winbind
+
+# Graphics/Vulkan (64-bit here; 32-bit via hook)
+libvulkan1
+mesa-vulkan-drivers
+vulkan-tools
+
+# Game/launcher helpers (Bottles/ProtonUp/Steam Flatpak via hook too)
+lutris
+flatpak
+plasma-discover-backend-flatpak
+
+# Controller and device support
+steam-devices
+joystick
+
+# Ubuntu installer (Ubiquity) and live boot helpers
+ubiquity
+ubiquity-frontend-kde
+casper
+
+# Niceties
+network-manager
+network-manager-gnome
+sudo
+curl
+git
+vim
+htop
+
+# Firmware (helps on laptops; can be removed if you need a strict-free build)
+linux-firmwareesktop and display manager (KDE Plasma via Kubuntu meta)
 kubuntu-desktop
 sddm
 kdialog
