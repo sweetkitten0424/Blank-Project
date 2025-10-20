@@ -1,0 +1,353 @@
+:root{
+  --bg: #0b1220;
+  --bg-2: #0d1426;
+  --fg: #e5e7eb;
+  --muted: #94a3b8;
+  --accent: #4f46e5;
+  --accent-2: #22d3ee;
+  --surface: rgba(255,255,255,0.06);
+  --surface-strong: rgba(255,255,255,0.12);
+  --shadow: 0 10px 30px rgba(0,0,0,0.45);
+  --radius-lg: 12px;
+  --radius-md: 10px;
+  --radius-sm: 8px;
+  --taskbar-h: 54px;
+}
+
+* { box-sizing: border-box; }
+html, body {
+  height: 100%;
+}
+body{
+  margin: 0;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, Apple Color Emoji, Segoe UI Emoji, Segoe UI Symbol, Noto Color Emoji, sans-serif;
+  color: var(--fg);
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.desktop {
+  position: fixed;
+  inset: 0 0 var(--taskbar-h) 0;
+}
+
+.desktop-wallpaper {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(1200px 60% at 70% 20%, rgba(79,70,229,0.45), transparent 60%),
+    radial-gradient(1000px 50% at 25% 70%, rgba(34,211,238,0.4), transparent 60%),
+    linear-gradient(180deg, #0b1220 0%, #0b1220 40%, #0c1933 100%);
+  filter: saturate(140%);
+  z-index: -1;
+}
+
+.desktop-icons {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  display: grid;
+  grid-auto-rows: minmax(72px, auto);
+  gap: 12px;
+}
+
+.desktop-icon {
+  width: 86px;
+  border: none;
+  background: transparent;
+  color: var(--fg);
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 10px 6px;
+  border-radius: var(--radius-sm);
+  transition: background .2s ease, transform .1s ease;
+  cursor: default;
+}
+.desktop-icon:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+.desktop-icon:hover { background: rgba(255,255,255,0.06); }
+.desktop-icon:active { transform: translateY(1px); }
+
+.desktop-icon .icon-svg {
+  width: 36px;
+  height: 36px;
+  color: #fbbf24;
+  filter: drop-shadow(0 4px 8px rgba(0,0,0,0.3));
+}
+.desktop-icon .label {
+  font-size: 12px;
+  color: var(--fg);
+  text-shadow: 0 1px 2px rgba(0,0,0,0.5);
+}
+
+/* Taskbar */
+.taskbar {
+  position: fixed;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  height: var(--taskbar-h);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 10px;
+  border-radius: calc(var(--radius-lg) + 6px);
+  background: color-mix(in oklab, var(--bg-2) 80%, transparent);
+  backdrop-filter: blur(20px) saturate(140%);
+  box-shadow: var(--shadow);
+  border: 1px solid rgba(255,255,255,0.08);
+}
+
+.taskbar-left, .taskbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.taskbar-button {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid rgba(255,255,255,0.08);
+  background: var(--surface);
+  color: var(--fg);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: transform .06s ease, background .2s ease, border-color .2s ease;
+}
+.taskbar-button:hover { background: var(--surface-strong); border-color: rgba(255,255,255,0.12); }
+.taskbar-button:active { transform: translateY(1px); }
+.taskbar-button .icon-svg { width: 20px; height: 20px; }
+
+.taskbar-search {
+  display: flex;
+  align-items: center;
+  background: var(--surface);
+  border: 1px solid rgba(255,255,255,0.08);
+  padding: 0 10px;
+  border-radius: 12px;
+  height: 38px;
+  min-width: 250px;
+}
+.taskbar-search input {
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--fg);
+  width: 100%;
+  font-size: 14px;
+}
+
+.taskbar-pins {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.taskbar-pins .pin {
+  width: 38px; height: 38px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid rgba(255,255,255,0.08);
+  display: grid; place-items: center;
+  color: var(--fg);
+  cursor: pointer;
+}
+.taskbar-pins .pin.active {
+  outline: 2px solid color-mix(in oklab, var(--accent) 60%, white 10%);
+  outline-offset: 0;
+}
+
+/* Start menu */
+.start-menu {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(740px, calc(100vw - 40px));
+  border-radius: 20px;
+  background: color-mix(in oklab, var(--bg-2) 76%, transparent);
+  backdrop-filter: blur(26px) saturate(140%);
+  border: 1px solid rgba(255,255,255,0.10);
+  box-shadow: var(--shadow);
+  padding: 16px;
+}
+.start-menu.hidden { display: none; }
+
+.start-inner { display: grid; gap: 14px; }
+.start-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 6px 10px 12px;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+}
+.user { display: flex; gap: 10px; align-items: center; }
+.avatar {
+  width: 34px; height: 34px; border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  display: grid; place-items: center; font-weight: 700;
+}
+.user-name { font-weight: 600; }
+.user-sub { font-size: 12px; color: var(--muted); }
+.ghost {
+  background: transparent; border: 1px solid rgba(255,255,255,0.08);
+  color: var(--fg); padding: 8px 10px; border-radius: 10px; cursor: pointer;
+}
+
+.start-pinned {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(116px, 1fr));
+  gap: 10px;
+}
+.pin-app {
+  display: grid; gap: 8px; padding: 14px 10px; border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid rgba(255,255,255,0.08);
+  cursor: pointer;
+}
+.pin-app:hover { background: var(--surface-strong); }
+.pin-app .icon-svg { width: 28px; height: 28px; }
+.pin-app .label { font-size: 13px; }
+
+.start-recommend .section-title {
+  font-size: 12px; color: var(--muted); margin: 4px 4px 8px;
+}
+.recommend-grid {
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;
+}
+.recommend-item {
+  display: grid; grid-template-columns: 54px 1fr; gap: 10px;
+  align-items: center; padding: 10px; border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid rgba(255,255,255,0.08);
+  cursor: pointer;
+}
+.recommend-item:hover { background: var(--surface-strong); }
+.thumb {
+  height: 50px; border-radius: 8px;
+  background: rgba(255,255,255,0.08); display: grid; place-items: center; font-size: 12px;
+  color: var(--muted);
+}
+.thumb.note { color: #22d3ee; }
+.thumb.folder { color: #fbbf24; }
+.meta .title { font-weight: 600; }
+.meta .sub { font-size: 12px; color: var(--muted); }
+
+/* Windows */
+.window {
+  position: absolute;
+  top: 120px; left: 140px;
+  width: 720px; height: 440px;
+  background: color-mix(in oklab, var(--bg-2) 85%, transparent);
+  backdrop-filter: blur(18px) saturate(150%);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+  display: grid; grid-template-rows: auto 1fr;
+  overflow: hidden;
+}
+.window.maximized {
+  top: 12px; left: 12px; right: 12px; bottom: calc(var(--taskbar-h) + 12px);
+  width: auto !important; height: auto !important;
+}
+.titlebar {
+  display: grid; grid-template-columns: 1fr auto; align-items: center;
+  padding: 8px 8px 8px 12px;
+  gap: 8px;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+  cursor: default;
+}
+.titlebar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.win-icon { width: 16px; height: 16px; color: var(--fg); opacity: .9; }
+.win-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.titlebar-right { display: flex; gap: 4px; }
+.win-btn {
+  width: 34px; height: 28px; display: grid; place-items: center;
+  border-radius: 8px; border: 1px solid rgba(255,255,255,0.08);
+  background: var(--surface);
+  color: var(--fg);
+  cursor: pointer;
+}
+.win-btn:hover { background: var(--surface-strong); }
+.win-btn.close:hover { background: #ef4444; border-color: #ef4444; color: white; }
+
+.win-content {
+  overflow: auto;
+  padding: 14px;
+}
+
+/* Resize handles */
+.resize-handle { position: absolute; z-index: 4; }
+.resize-handle.n, .resize-handle.s { left: 0; right: 0; height: 6px; cursor: ns-resize; }
+.resize-handle.e, .resize-handle.w { top: 0; bottom: 0; width: 6px; cursor: ew-resize; }
+.resize-handle.n { top: -3px; }
+.resize-handle.s { bottom: -3px; }
+.resize-handle.e { right: -3px; }
+.resize-handle.w { left: -3px; }
+.resize-handle.ne, .resize-handle.nw, .resize-handle.se, .resize-handle.sw {
+  width: 12px; height: 12px; position: absolute;
+}
+.resize-handle.ne { top: -6px; right: -6px; cursor: nesw-resize; }
+.resize-handle.nw { top: -6px; left: -6px; cursor: nwse-resize; }
+.resize-handle.se { bottom: -6px; right: -6px; cursor: nwse-resize; }
+.resize-handle.sw { bottom: -6px; left: -6px; cursor: nesw-resize; }
+
+/* Simple apps */
+.app-explorer {
+  display: grid; grid-template-columns: 240px 1fr; gap: 12px; height: 100%;
+}
+.sidebar {
+  background: var(--surface); border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 12px; padding: 10px; display: grid; align-content: start; gap: 8px;
+}
+.sidebar .item { padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+.sidebar .item:hover, .sidebar .item.active { background: var(--surface-strong); }
+
+.file-grid { background: var(--surface); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 10px;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px;
+}
+.file {
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.06);
+  border-radius: 10px;
+  padding: 12px;
+}
+.file .name { font-size: 13px; margin-top: 6px; color: var(--fg); }
+.file .icon-svg { width: 24px; height: 24px; color: #60a5fa; }
+
+.app-notes {
+  display: grid; grid-template-rows: auto 1fr; gap: 10px; height: 100%;
+}
+.toolbar {
+  display: flex; gap: 8px; align-items: center;
+}
+.toolbar .ghost { padding: 6px 10px; }
+.note-editor {
+  background: var(--surface); border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 12px; padding: 12px; color: var(--fg); min-height: 260px;
+}
+.note-editor:focus { outline: 2px solid rgba(79,70,229,0.45); }
+
+.app-browser iframe {
+  border: none; width: 100%; height: 100%;
+  background: white;
+}
+
+/* Clock */
+.clock { font-variant-numeric: tabular-nums; color: var(--fg); padding: 0 8px; min-width: 64px; text-align: right; }
+
+/* Icons */
+.icon-svg { display: inline-grid; place-items: center; }
+.icon-svg svg { width: 100%; height: 100%; }
+
+/* Themes */
+.light {
+  --bg: #e6ebf6;
+  --bg-2: #f0f3fb;
+  --fg: #0b1220;
+  --muted: #475569;
+  --surface: rgba(0,0,0,0.04);
+  --surface-strong: rgba(0,0,0,0.06);
+  --shadow: 0 10px 30px rgba(0,0,0,0.15);
+}
