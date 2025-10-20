@@ -1,0 +1,51 @@
+#!/bin/sh
+set -eux
+
+# Create live user 'genie' without password and add to sudo, netdev, audio, video
+if ! id genie 2>/dev/null; then
+  adduser --disabled-password --gecos "Genie OS User" genie
+fi
+usermod -aG sudo,netdev,audio,video genie
+echo "genie ALL=(ALL) NOPASSWD: ALL" >/etc/sudoers.d/99-genie
+chmod 440 /etc/sudoers.d/99-genie
+
+# Set default target to graphical
+systemctl set-default graphical.target
+
+# Enable sddm
+systemctl enable sddm
+
+# Enable NetworkManager
+systemctl enable NetworkManager
+
+# Locale and keyboard
+sed -i 's/^# en_US.UTF-8/en_US.UTF-8/' /etc/locale.gen || true
+locale-gen
+update-locale LANG=en_US.UTF-8
+
+# Plymouth splash theme (optional)
+if command -v plymouth-set-default-theme >/dev/null 2>&1; then
+  plymouth-set-default-theme breeze -R || true
+fi
+
+# Simple KDE defaults
+SKEL="/etc/skel"
+mkdir -p "$SKEL/.config"
+cat >"$SKEL/.config/kdeglobals" <<'EOF'
+[$Version]
+update_info=filepicker.upd:filepicker-remove-old-actions
+
+[General]
+ColorScheme=BreezeDark
+
+[Icons]
+Theme=breeze-dark
+
+[WM]
+activeBackground=#1e293b
+inactiveBackground=#0f172a
+EOF
+
+# Set a simple wallpaper color (users can change later)
+mkdir -p "$SKEL/Pictures"
+# No binary assets added here; users can customize post-install

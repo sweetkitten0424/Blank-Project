@@ -1,0 +1,37 @@
+# Desktop and display manager
+kde-standard
+plasma-desktop
+sddm
+
+# Themes and utilities (Windows-like look can be refined)
+breeze
+breeze-gtk-theme
+breeze-cursor-theme
+breeze-icon-theme
+plymouth
+plymouth-themes
+fonts-inter
+
+# Core apps
+konsole
+dolphin
+kate
+firefox-esr
+gnome-disk-utility
+neofetch
+
+# Installer for live session
+live-installer
+debian-installer-launcher
+
+# Niceties
+network-manager
+network-manager-gnome
+sudo
+curl
+git
+vim
+htop
+
+# Firmware (helps on laptops; can be removed if you need a strict-free build)
+firmware-linux
