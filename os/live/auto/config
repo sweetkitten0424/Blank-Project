@@ -8,7 +8,7 @@ lb config \
   --distribution plucky \
   --architectures amd64 \
   --binary-images iso-hybrid \
-  --bootappend-live "boot=casper quiet splash username=genie hostname=genieos locales=en_US.UTF-8 keyboard-layouts=us" \
+  --bootappend-live "boot=casper quiet splash username=genie hostname=genieos locales=en_US.UTF-8 keyboard-layouts=us maybe-ubiquity" \
   --linux-flavours amd64 \
   --apt-recommends true \
   --memtest none \

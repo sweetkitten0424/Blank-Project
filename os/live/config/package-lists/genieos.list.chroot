@@ -15,14 +15,16 @@ breeze-gtk-theme
 breeze-cursor-theme
 breeze-icon-theme
 plymouth
-plymouth-themes
+plymouth-theme-ubuntu-logo
+plymouth-theme-ubuntu-text
 fonts-inter
+xdg-desktop-portal
+xdg-desktop-portal-kde
 
 # Core apps
 konsole
 dolphin
 kate
-firefox
 gnome-disk-utility
 neofetch
 
