@@ -1,18 +1,16 @@
 #!/usr/bin/env bash
 set -e
 
+# Configure live-build for Ubuntu 25.04 (plucky) ISO
+# Requires Ubuntu repositories accessible during build.
 lb config \
-  --mode debian \
-  --distribution bookworm \
+  --mode ubuntu \
+  --distribution plucky \
   --architectures amd64 \
   --binary-images iso-hybrid \
-  --debian-installer live \
-  --debian-installer-distribution bookworm \
-  --bootappend-live "boot=live components quiet splash username=genie hostname=genieos noswap locales=en_US.UTF-8 keyboard-layouts=us" \
+  --bootappend-live "boot=casper quiet splash username=genie hostname=genieos locales=en_US.UTF-8 keyboard-layouts=us" \
   --linux-flavours amd64 \
   --apt-recommends true \
   --memtest none \
-  --archive-areas "main contrib non-free non-free-firmware" \
-  --updates true \
-  --security true \
-  --backports true
+  --archive-areas "main restricted universe multiverse" \
+  --updates true

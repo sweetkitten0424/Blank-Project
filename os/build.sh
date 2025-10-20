@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Build GenieOS ISO using Debian live-build
-# Tested on Debian 12 (bookworm)
+# Build GenieOS ISO using live-build (Ubuntu mode)
+# Tested with Ubuntu 24.04 host targeting Ubuntu 25.04 (plucky)
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" &>/dev/null && pwd)"
 LIVE_DIR="$SCRIPT_DIR/live"
@@ -45,7 +45,7 @@ lb build
 mkdir -p "$SCRIPT_DIR/build"
 ISO="$(ls -1t *.iso 2>/dev/null | head -n1 || true)"
 if [[ -n "$ISO" ]]; then
-  OUT="$SCRIPT_DIR/build/genieos-bookworm-amd64.iso"
+  OUT="$SCRIPT_DIR/build/genieos-ubuntu-2504-amd64.iso"
   mv "$ISO" "$OUT"
   echo "ISO created: $OUT"
 else

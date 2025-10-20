@@ -1,6 +1,10 @@
-# Desktop and display manager
-kde-standard
-plasma-desktop
+# Base Ubuntu live bits
+ubuntu-standard
+casper
+ubuntu-drivers-common
+
+# Desktop and display manager (KDE Plasma via Kubuntu meta)
+kubuntu-desktop
 sddm
 kdialog
 
@@ -17,7 +21,8 @@ fonts-inter
 konsole
 dolphin
 kate
-firefox-esr
+snapd
+firefox
 gnome-disk-utility
 neofetch
 
@@ -44,9 +49,8 @@ steam-devices
 game-devices-udev
 joystick
 
-# Installer for live session
-live-installer
-debian-installer-launcher
+# Installer (Calamares GUI)
+calamares
 
 # Niceties
 network-manager
@@ -57,5 +61,5 @@ git
 vim
 htop
 
-# Firmware (helps on laptops; can be removed if you need a strict-free build)
-firmware-linux
+# Firmware (helps on laptops)
+linux-firmware
