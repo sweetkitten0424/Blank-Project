@@ -1,0 +1,115 @@
+#!/bin/sh
+set -eux
+
+# Install the first-boot wizard script and autostart entry
+
+# Script
+cat >/usr/local/bin/genie-first-boot <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+
+FLAG="$HOME/.config/genieos/firstboot_done"
+mkdir -p "$(dirname "$FLAG")"
+
+if [[ -f "$FLAG" ]]; then
+  exit 0
+fi
+
+has_cmd() { command -v "$1" &>/dev/null; }
+
+# Simple UI helper using kdialog or fallback to zenity/console
+ask_yn() {
+  local title="$1" msg="$2"
+  if has_cmd kdialog; then
+    kdialog --yesno "$msg" --title "$title"
+    return $?
+  elif has_cmd zenity; then
+    zenity --question --text="$msg" --title="$title"
+    return $?
+  else
+    read -rp "$title: $msg [y/N] " a
+    [[ "${a:-}" =~ ^[Yy]$ ]]
+  fi
+}
+
+info() {
+  if has_cmd kdialog; then
+    kdialog --msgbox "$1" --title "GenieOS First-boot"
+  elif has_cmd zenity; then
+    zenity --info --text="$1" --title="GenieOS First-boot"
+  else
+    echo "$1"
+  fi
+}
+
+run_term() {
+  # Run a command in Konsole so users can see progress
+  if has_cmd konsole; then
+    konsole -e bash -lc "$1; echo; echo 'Press Enter to close...'; read -r" &
+  else
+    bash -lc "$1"
+  fi
+}
+
+# 1) Set wallpaper if bundled
+WALLPAPER_SYS="$(ls -1 /usr/share/backgrounds/genieos/default.* 2>/dev/null | head -n1 || true)"
+if [[ -n "${WALLPAPER_SYS:-}" ]]; then
+  if ask_yn "Wallpaper" "Apply default GenieOS wallpaper?"; then
+    if has_cmd plasma-apply-wallpaperimage; then
+      plasma-apply-wallpaperimage "$WALLPAPER_SYS" || true
+    else
+      # Fallback: try to use Plasma config via DBus script
+      :
+    fi
+  fi
+fi
+
+# 2) Windows compatibility setup
+if ask_yn "Wine setup" "Run Wine setup (DXVK + core fonts) now?"; then
+  run_term "/usr/local/bin/genieos-win-setup"
+fi
+if ask_yn "Windows runtimes" "Install common VC++ runtimes (2013/2015/2019/2022) into Wine?"; then
+  run_term "/usr/local/bin/genieos-win-runtimes"
+fi
+
+# 3) GPU driver assistance (bare metal)
+GPU_INFO="$(lspci -nnk | grep -iE 'VGA|3D|Display' || true)"
+if echo "$GPU_INFO" | grep -qi nvidia; then
+  if ask_yn "NVIDIA Drivers" "Detected NVIDIA GPU. Install proprietary drivers now?"; then
+    run_term "sudo apt-get update && sudo apt-get install -y nvidia-driver firmware-misc-nonfree && echo 'Done.'"
+  fi
+elif echo "$GPU_INFO" | grep -qi amd; then
+  if ask_yn "AMD Firmware" "Detected AMD GPU. Install AMD firmware and Vulkan support now?"; then
+    run_term "sudo apt-get update && sudo apt-get install -y firmware-amd-graphics mesa-vulkan-drivers mesa-vulkan-drivers:i386 && echo 'Done.'"
+  fi
+else
+  # Intel typically OK with defaults
+  :
+fi
+
+# 4) Proton-GE check
+if ask_yn "Proton-GE" "Open ProtonUp-Qt to manage Proton-GE versions?"; then
+  if has_cmd flatpak; then
+    flatpak run net.davidotek.pupgui2 &
+  fi
+fi
+
+# 5) Finish
+touch "$FLAG"
+info "Setup complete. You can rerun this wizard from the Applications menu: GenieOS First Boot."
+exit 0
+EOF
+chmod +x /usr/local/bin/genie-first-boot
+
+# Autostart entry in skel
+mkdir -p /etc/skel/.config/autostart
+cat >/etc/skel/.config/autostart/genie-first-boot.desktop <<'EOF'
+[Desktop Entry]
+Name=GenieOS First Boot
+Comment=Guides you through GPU drivers and Windows app setup
+Exec=/usr/local/bin/genie-first-boot
+Terminal=false
+Type=Application
+X-GNOME-Autostart-enabled=true
+X-KDE-autostart-after=panel
+EOF

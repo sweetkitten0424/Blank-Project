@@ -5,7 +5,11 @@ set -euo pipefail
 # Tested on Debian 12 (bookworm)
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" &>/dev/null && pwd)"
-cd "$SCRIPT_DIR/live"
+LIVE_DIR="$SCRIPT_DIR/live"
+ASSETS_DIR="$SCRIPT_DIR/assets"
+INCLUDES_DIR="$LIVE_DIR/config/includes.chroot"
+mkdir -p "$INCLUDES_DIR"
+cd "$LIVE_DIR"
 
 # Ensure live-build exists
 if ! command -v lb &>/dev/null; then
@@ -15,6 +19,20 @@ fi
 
 # Configure
 lb clean --purge || true
+
+# Pre-stage assets if present (wallpaper, branding)
+if [[ -d "$ASSETS_DIR" ]]; then
+  # Copy all assets into /opt/genie-assets in the live filesystem
+  mkdir -p "$INCLUDES_DIR/opt/genie-assets"
+  rsync -a --delete "$ASSETS_DIR"/ "$INCLUDES_DIR/opt/genie-assets"/ 2>/dev/null || true
+
+  # If a wallpaper is provided, install it to system backgrounds
+  wp="$(ls -1 "$ASSETS_DIR"/wallpaper.* 2>/dev/null | head -n1 || true)"
+  if [[ -n "${wp:-}" ]]; then
+    mkdir -p "$INCLUDES_DIR/usr/share/backgrounds/genieos"
+    cp -f "$wp" "$INCLUDES_DIR/usr/share/backgrounds/genieos/default$(echo "${wp##*.}" | sed 's/^/./')" || true
+  fi
+fi
 
 # Use auto/config
 chmod +x auto/config

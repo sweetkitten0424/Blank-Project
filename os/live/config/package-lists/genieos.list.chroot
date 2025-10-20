@@ -2,6 +2,7 @@
 kde-standard
 plasma-desktop
 sddm
+kdialog
 
 # Themes and utilities (Windows-like look can be refined)
 breeze
