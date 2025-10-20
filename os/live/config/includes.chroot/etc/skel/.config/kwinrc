@@ -1,0 +1,13 @@
+[Plugins]
+blurEnabled=true
+backgroundcontrastEnabled=true
+
+[Blur]
+strength=8
+
+[Effect-kwin4_effect_translucency]
+# Increase translucency effect on panels and dialogs
+enabled=true
+
+[Windows]
+BorderlessMaximizedWindows=true

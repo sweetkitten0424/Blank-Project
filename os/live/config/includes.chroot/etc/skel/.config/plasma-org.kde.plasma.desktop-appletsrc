@@ -40,10 +40,13 @@ DialogHeight=64
 DialogWidth=1920
 
 [Containments][2][General]
-alignment=0
-lengthMode=2
+alignment=1
+length=85
+lengthMode=1
 offset=0
 thickness=48
+floating=true
+panelOpacity=0.65
 
 [Containments][2][Applets][3]
 immutability=1
