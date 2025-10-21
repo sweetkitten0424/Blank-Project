@@ -6,6 +6,7 @@ ubuntu-drivers-common
 # Desktop and display manager (KDE Plasma)
 kde-standard
 plasma-desktop
+plasma-widgets-addons
 sddm
 kdialog
 

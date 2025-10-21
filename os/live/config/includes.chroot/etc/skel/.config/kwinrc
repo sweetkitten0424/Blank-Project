@@ -11,3 +11,8 @@ enabled=true
 
 [Windows]
 BorderlessMaximizedWindows=true
+
+[org.kde.kdecoration2]
+BorderSize=Tiny
+ButtonsOnLeft=Close,Minimize,Maximize
+ButtonsOnRight=
