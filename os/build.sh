@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Build GenieOS ISO using live-build
+# Build Luke Angel OS ISO using live-build
 # Target: Ubuntu 25.04 (Plucky Puffin)
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" &>/dev/null && pwd)"
@@ -22,15 +22,15 @@ lb clean --purge || true
 
 # Pre-stage assets if present (wallpaper, branding)
 if [[ -d "$ASSETS_DIR" ]]; then
-  # Copy all assets into /opt/genie-assets in the live filesystem
-  mkdir -p "$INCLUDES_DIR/opt/genie-assets"
-  rsync -a --delete "$ASSETS_DIR"/ "$INCLUDES_DIR/opt/genie-assets"/ 2>/dev/null || true
+  # Copy all assets into /opt/luke-angel-os-assets in the live filesystem
+  mkdir -p "$INCLUDES_DIR/opt/luke-angel-os-assets"
+  rsync -a --delete "$ASSETS_DIR"/ "$INCLUDES_DIR/opt/luke-angel-os-assets"/ 2>/dev/null || true
 
   # If a wallpaper is provided, install it to system backgrounds
   wp="$(ls -1 "$ASSETS_DIR"/wallpaper.* 2>/dev/null | head -n1 || true)"
   if [[ -n "${wp:-}" ]]; then
-    mkdir -p "$INCLUDES_DIR/usr/share/backgrounds/genieos"
-    cp -f "$wp" "$INCLUDES_DIR/usr/share/backgrounds/genieos/default$(echo "${wp##*.}" | sed 's/^/./')" || true
+    mkdir -p "$INCLUDES_DIR/usr/share/backgrounds/luke-angel-os"
+    cp -f "$wp" "$INCLUDES_DIR/usr/share/backgrounds/luke-angel-os/default$(echo "${wp##*.}" | sed 's/^/./')" || true
   fi
 fi
 
@@ -45,7 +45,7 @@ lb build
 mkdir -p "$SCRIPT_DIR/build"
 ISO="$(ls -1t *.iso 2>/dev/null | head -n1 || true)"
 if [[ -n "$ISO" ]]; then
-  OUT="$SCRIPT_DIR/build/genieos-plucky-amd64.iso"
+  OUT="$SCRIPT_DIR/build/luke-angel-os-1.0.0-plucky-amd64.iso"
   mv "$ISO" "$OUT"
   echo "ISO created: $OUT"
 else

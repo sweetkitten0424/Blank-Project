@@ -8,9 +8,10 @@ lb config \
   --distribution plucky \
   --architectures amd64 \
   --binary-images iso-hybrid \
-  --bootappend-live "boot=casper quiet splash username=genie hostname=genieos locales=en_US.UTF-8 keyboard-layouts=us maybe-ubiquity" \
+  --bootappend-live "boot=casper quiet splash username=genie hostname=lukeangelos locales=en_US.UTF-8 keyboard-layouts=us maybe-ubiquity" \
   --linux-flavours amd64 \
   --apt-recommends true \
   --memtest none \
   --archive-areas "main restricted universe multiverse" \
-  --updates true
+  --updates true \
+  --iso-volume "Luke Angel OS 1.0.0"

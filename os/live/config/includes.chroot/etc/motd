@@ -1,0 +1,7 @@
+Welcome to Luke Angel OS 1.0.0 (Ubuntu 25.04 "Plucky")
+
+- Windows app support via Wine + Bottles
+- Gaming via Steam + Proton/Proton-GE
+- First-boot wizard: wallpaper, Wine/DXVK, GPU drivers, ProtonUp-Qt
+
+Have fun!
