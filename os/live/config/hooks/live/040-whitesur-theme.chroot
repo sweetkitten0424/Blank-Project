@@ -1,0 +1,43 @@
+#!/bin/sh
+set -eux
+
+# Install WhiteSur icon pack and macOS-style cursors system-wide
+# Source: https://github.com/vinceliuice/WhiteSur-icon-theme
+#         https://github.com/vinceliuice/WhiteSur-cursors
+
+WORK=/tmp/whitesur
+mkdir -p "$WORK"
+cd "$WORK"
+
+# Dependencies that help the installer scripts (some may already be present)
+apt-get update
+DEBIAN_FRONTEND=noninteractive apt-get install -y gtk-update-icon-cache || true
+
+# Install WhiteSur icons
+ICON_REPO="https://github.com/vinceliuice/WhiteSur-icon-theme.git"
+git clone --depth=1 "$ICON_REPO" || true
+if [ -d WhiteSur-icon-theme ]; then
+  cd WhiteSur-icon-theme
+  # Install to /usr/share/icons with all variants
+  ./install.sh -d /usr/share/icons || true
+  cd ..
+fi
+
+# Install WhiteSur cursors (macOS-style)
+CURSOR_REPO="https://github.com/vinceliuice/WhiteSur-cursors.git"
+git clone --depth=1 "$CURSOR_REPO" || true
+if [ -d WhiteSur-cursors ]; then
+  cd WhiteSur-cursors
+  ./install.sh -d /usr/share/icons || true
+  cd ..
+fi
+
+# Refresh icon cache
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+  gtk-update-icon-cache -f /usr/share/icons/WhiteSur -t || true
+  gtk-update-icon-cache -f /usr/share/icons/WhiteSur-dark -t || true
+  gtk-update-icon-cache -f /usr/share/icons/WhiteSur-light -t || true
+fi
+
+# Clean
+rm -rf "$WORK" || true

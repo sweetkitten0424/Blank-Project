@@ -112,7 +112,7 @@ ColorScheme=BreezeDark
 widgetStyle=kvantum
 
 [Icons]
-Theme=Papirus-Dark
+Theme=WhiteSur-dark
 
 [WM]
 activeBackground=#1e293b
@@ -122,7 +122,7 @@ EOF
 # Cursor theme for user session
 cat >"$SKEL/.config/kcminputrc" <<'EOF'
 [Mouse]
-cursorTheme=Bibata-Modern-Classic
+cursorTheme=WhiteSur-cursors
 EOF
 
 # Kvantum theme selection (requires kvantum-themes)
