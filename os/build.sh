@@ -26,11 +26,20 @@ if [[ -d "$ASSETS_DIR" ]]; then
   mkdir -p "$INCLUDES_DIR/opt/luke-angel-os-assets"
   rsync -a --delete "$ASSETS_DIR"/ "$INCLUDES_DIR/opt/luke-angel-os-assets"/ 2>/dev/null || true
 
-  # If a wallpaper is provided, install it to system backgrounds
-  wp="$(ls -1 "$ASSETS_DIR"/wallpaper.* 2>/dev/null | head -n1 || true)"
-  if [[ -n "${wp:-}" ]]; then
+  # Copy all wallpapers matching wallpaper* to system backgrounds
+  mapfile -t wps < <(ls -1 "$ASSETS_DIR"/wallpaper*.* 2>/dev/null || true)
+  if [[ "${#wps[@]}" -gt 0 ]]; then
     mkdir -p "$INCLUDES_DIR/usr/share/backgrounds/luke-angel-os"
-    cp -f "$wp" "$INCLUDES_DIR/usr/share/backgrounds/luke-angel-os/default$(echo "${wp##*.}" | sed 's/^/./')" || true
+    idx=1
+    for f in "${wps[@]}"; do
+      ext="${f##*.}"
+      cp -f "$f" "$INCLUDES_DIR/usr/share/backgrounds/luke-angel-os/wallpaper${idx}.${ext}" || true
+      ((idx++))
+    done
+    # Also set wallpaper1 as default.png if a PNG/JPG exists
+    first="${wps[0]}"
+    ext="${first##*.}"
+    cp -f "$first" "$INCLUDES_DIR/usr/share/backgrounds/luke-angel-os/default.${ext}" || true
   fi
 fi
 
