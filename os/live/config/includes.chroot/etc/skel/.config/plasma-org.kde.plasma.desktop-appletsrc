@@ -41,12 +41,13 @@ DialogWidth=1920
 
 [Containments][2][General]
 alignment=1
-length=70
+length=1
 lengthMode=1
 offset=0
-thickness=56
+thickness=1
 floating=true
-panelOpacity=0.5
+panelOpacity=0.0
+visibility=2
 
 # Icon Tasks as Dock
 [Containments][2][Applets][4]

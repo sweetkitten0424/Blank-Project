@@ -1,0 +1,82 @@
+#!/bin/sh
+set -eux
+
+# Configure Latte Dock for Luke Angel OS
+# Note: Latte Dock may not be available or fully compatible with Plasma 6.
+# This will install layout and autostart for new users; if latte-dock isn't present, this is harmless.
+
+# Autostart Latte with a custom layout
+mkdir -p /etc/skel/.config/autostart
+cat >/etc/skel/.config/autostart/latte-dock.desktop <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Latte Dock
+Exec=latte-dock -r -l LukeAngelDock
+OnlyShowIn=KDE;
+X-KDE-autostart-phase=2
+X-GNOME-Autostart-enabled=true
+EOF
+
+# Latte configuration
+mkdir -p /etc/skel/.config/latte
+cat >/etc/skel/.config/latte/latte.conf <<'EOF'
+[UniversalSettings]
+singleMode=true
+lastUsedLayout=LukeAngelDock
+version=2
+EOF
+
+# Dock layout (bottom, centered, magnification, blur)
+cat >/etc/skel/.config/latte/LukeAngelDock.layout.latte <<'EOF'
+{
+    "latte": {
+        "version": 2,
+        "layouts": [
+            {
+                "name": "LukeAngelDock",
+                "locked": true,
+                "panelCount": 1,
+                "panels": [
+                    {
+                        "alignment": "Center",
+                        "background": {
+                            "opacity": 0.6,
+                            "blur": true
+                        },
+                        "behaviour": {
+                            "panelPosition": "Bottom",
+                            "screenEdgeMargin": 8,
+                            "autoHide": "DodgeActive"
+                        },
+                        "geometry": {
+                            "length": 0.72,
+                            "thickness": 56,
+                            "lengthType": "Percent"
+                        },
+                        "iconSize": 40,
+                        "zoom": {
+                            "enabled": true,
+                            "factor": 1.25"
+                        },
+                        "tasks": {
+                            "launchers": [
+                                "applications:org.mozilla.firefox.desktop",
+                                "applications:org.kde.dolphin.desktop",
+                                "applications:org.kde.konsole.desktop",
+                                "applications:org.kde.kate.desktop",
+                                "applications:steam.desktop"
+                            ],
+                            "showOnlyCurrentDesktop": true,
+                            "showOnlyCurrentScreen": true
+                        },
+                        "plasmoids": [
+                            "org.kde.plasma.icontasks"
+                        ],
+                        "type": "dock"
+                    }
+                ]
+            }
+        ]
+    }
+}
+EOF
