@@ -26,57 +26,56 @@ lastUsedLayout=LukeAngelDock
 version=2
 EOF
 
-# Dock layout (bottom, centered, magnification, blur)
+# Latte layout: bottom dock + top bar (global menu, spacer, tray, clock)
 cat >/etc/skel/.config/latte/LukeAngelDock.layout.latte <<'EOF'
 {
-    "latte": {
-        "version": 2,
-        "layouts": [
-            {
-                "name": "LukeAngelDock",
-                "locked": true,
-                "panelCount": 1,
-                "panels": [
-                    {
-                        "alignment": "Center",
-                        "background": {
-                            "opacity": 0.6,
-                            "blur": true
-                        },
-                        "behaviour": {
-                            "panelPosition": "Bottom",
-                            "screenEdgeMargin": 8,
-                            "autoHide": "DodgeActive"
-                        },
-                        "geometry": {
-                            "length": 0.72,
-                            "thickness": 56,
-                            "lengthType": "Percent"
-                        },
-                        "iconSize": 40,
-                        "zoom": {
-                            "enabled": true,
-                            "factor": 1.25"
-                        },
-                        "tasks": {
-                            "launchers": [
-                                "applications:org.mozilla.firefox.desktop",
-                                "applications:org.kde.dolphin.desktop",
-                                "applications:org.kde.konsole.desktop",
-                                "applications:org.kde.kate.desktop",
-                                "applications:steam.desktop"
-                            ],
-                            "showOnlyCurrentDesktop": true,
-                            "showOnlyCurrentScreen": true
-                        },
-                        "plasmoids": [
-                            "org.kde.plasma.icontasks"
-                        ],
-                        "type": "dock"
-                    }
-                ]
+  "latte": {
+    "version": 2,
+    "layouts": [
+      {
+        "name": "LukeAngelDock",
+        "locked": true,
+        "panelCount": 2,
+        "panels": [
+          {
+            "type": "dock",
+            "alignment": "Center",
+            "background": { "opacity": 0.6, "blur": true },
+            "behaviour": { "panelPosition": "Bottom", "screenEdgeMargin": 8, "autoHide": "DodgeActive" },
+            "geometry": { "length": 0.72, "thickness": 56, "lengthType": "Percent" },
+            "iconSize": 40,
+            "zoom": { "enabled": true, "factor": 1.25 },
+            "plasmoids": [ "org.kde.plasma.icontasks" ],
+            "tasks": {
+              "launchers": [
+                "applications:org.mozilla.firefox.desktop",
+                "applications:org.kde.dolphin.desktop",
+                "applications:org.kde.konsole.desktop",
+                "applications:org.kde.kate.desktop",
+                "applications:steam.desktop"
+              ],
+              "showOnlyCurrentDesktop": true,
+              "showOnlyCurrentScreen": true
             }
+          },
+          {
+            "type": "panel",
+            "alignment": "Left",
+            "background": { "opacity": 0.5, "blur": true },
+            "behaviour": { "panelPosition": "Top", "screenEdgeMargin": 0, "autoHide": "None" },
+            "geometry": { "length": 1.0, "thickness": 32, "lengthType": "Percent" },
+            "iconSize": 20,
+            "plasmoids": [
+              "org.kde.plasma.appmenu",
+              "org.kde.plasma.panelspacer",
+              "org.kde.plasma.systemtray",
+              "org.kde.plasma.digitalclock"
+            ],
+            "digitalclock": { "showDate": false, "use24hFormat": 2 }
+          }
         ]
-    }
+      }
+    ]
+  }
 }
 EOF

@@ -81,9 +81,10 @@ wallpaperplugin=org.kde.image
 alignment=0
 lengthMode=2
 offset=0
-thickness=32
+thickness=1
 floating=false
-panelOpacity=0.5
+panelOpacity=0.0
+visibility=2
 
 # Global Menu (macOS-style app menu)
 [Containments][9][Applets][10]
