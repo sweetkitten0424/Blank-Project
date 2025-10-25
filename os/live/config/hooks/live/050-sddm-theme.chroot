@@ -10,7 +10,6 @@ apt-get update
 DEBIAN_FRONTEND=noninteractive apt-get install -y git
 
 # Sugar Candy SDDM theme (polished, supports background and blur)
-# Repo commonly used: no install script required; just copy directory
 THEME_REPO="https://github.com/EliverLara/Sugar-candy.git"
 git clone --depth=1 "$THEME_REPO" sugar-candy || true
 
@@ -19,24 +18,27 @@ if [ -d sugar-candy ]; then
   cp -a sugar-candy /usr/share/sddm/themes/sugar-candy
 fi
 
+# Prefer WhiteSur SDDM if installed by WhiteSur-kde; fallback to sugar-candy
+PREFERRED_THEME="sugar-candy"
+if [ -d /usr/share/sddm/themes/WhiteSur ]; then
+  PREFERRED_THEME="WhiteSur"
+fi
+
 # Configure SDDM to use the theme
 mkdir -p /etc/sddm.conf.d
-cat >/etc/sddm.conf.d/10-theme.conf <<'EOF'
+cat >/etc/sddm.conf.d/10-theme.conf <<EOF
 [Theme]
-Current=sugar-candy
+Current=$PREFERRED_THEME
 EOF
 
-# Point theme background to our OS wallpaper if present
+# Point theme background to our OS wallpaper if present (for sugar-candy)
 WP="$(ls -1 /usr/share/backgrounds/luke-angel-os/default.* 2>/dev/null | head -n1 || true)"
-
-# Sugar Candy theme config is theme.conf; set background and branding
 THEME_CONF="/usr/share/sddm/themes/sugar-candy/theme.conf"
 if [ -f "$THEME_CONF" ]; then
   sed -i 's/^#\?Background=.*/Background=/' "$THEME_CONF" || true
   if [ -n "$WP" ]; then
     sed -i "s|^Background=.*|Background=$WP|" "$THEME_CONF" || echo "Background=$WP" >> "$THEME_CONF"
   fi
-  # Branding text
   sed -i 's/^#\?HeaderText=.*/HeaderText=Luke Angel OS 1.0.0/' "$THEME_CONF" || echo "HeaderText=Luke Angel OS 1.0.0" >> "$THEME_CONF"
   sed -i 's/^#\?DimBackground=.*/DimBackground=0.4/' "$THEME_CONF" || true
   sed -i 's/^#\?HideUserInput=.*/HideUserInput=false/' "$THEME_CONF" || true

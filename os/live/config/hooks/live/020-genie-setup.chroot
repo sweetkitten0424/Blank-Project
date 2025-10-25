@@ -100,13 +100,14 @@ EOS
 chmod +x /usr/local/bin/genie-steam
 
 # Simple KDE defaults and theming
-mkdir -p "$SKEL/.config" "$SKEL/Desktop" "$SKEL/.config/Kvantum"
+mkdir -p "$SKEL/.config" "$SKEL/Desktop" "$SKEL/.config/Kvantum" "$SKEL/.config/gtk-3.0" "$SKEL/.config/gtk-4.0"
 cat >"$SKEL/.config/kdeglobals" <<'EOF'
 [$Version]
 update_info=filepicker.upd:filepicker-remove-old-actions
 
 [General]
 ColorScheme=BreezeDark
+Name=Luke Angel OS
 
 [KDE]
 widgetStyle=kvantum
@@ -117,6 +118,14 @@ Theme=WhiteSur-dark
 [WM]
 activeBackground=#1e293b
 inactiveBackground=#0f172a
+
+[Fonts]
+# Inter is a good SF Pro substitute on Linux
+font=Inter,11,-1,5,50,0,0,0,0,0
+menuFont=Inter,11,-1,5,50,0,0,0,0,0
+smallFont=Inter,10,-1,5,50,0,0,0,0,0
+toolBarFont=Inter,11,-1,5,50,0,0,0,0,0
+windowTitleFont=Inter,11,-1,5,50,0,0,0,0,0
 EOF
 
 # Cursor theme for user session
@@ -129,6 +138,23 @@ EOF
 cat >"$SKEL/.config/Kvantum/kvantum.kvconfig" <<'EOF'
 [General]
 theme=KvArcDark
+EOF
+
+# GTK theming to match WhiteSur
+cat >"$SKEL/.config/gtk-3.0/settings.ini" <<'EOF'
+[Settings]
+gtk-theme-name=WhiteSur-Dark
+gtk-icon-theme-name=WhiteSur-dark
+gtk-cursor-theme-name=WhiteSur-cursors
+gtk-font-name=Inter 11
+EOF
+
+cat >"$SKEL/.config/gtk-4.0/settings.ini" <<'EOF'
+[Settings]
+gtk-theme-name=WhiteSur-Dark
+gtk-icon-theme-name=WhiteSur-dark
+gtk-cursor-theme-name=WhiteSur-cursors
+gtk-font-name=Inter 11
 EOF
 
 # Add desktop shortcuts

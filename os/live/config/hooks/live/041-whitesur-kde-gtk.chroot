@@ -1,0 +1,38 @@
+#!/bin/sh
+set -eux
+
+# Install WhiteSur KDE Global Theme and WhiteSur GTK Theme
+# Sources:
+#   https://github.com/vinceliuice/WhiteSur-kde
+#   https://github.com/vinceliuice/WhiteSur-gtk-theme
+
+WORK=/tmp/whitesur-kde-gtk
+mkdir -p "$WORK"
+cd "$WORK"
+
+apt-get update
+DEBIAN_FRONTEND=noninteractive apt-get install -y git sassc || true
+
+# WhiteSur KDE (global theme, aurorae, colors, plasma, sddm)
+if [ ! -d WhiteSur-kde ]; then
+  git clone --depth=1 https://github.com/vinceliuice/WhiteSur-kde.git
+fi
+if [ -d WhiteSur-kde ]; then
+  cd WhiteSur-kde
+  ./install.sh -n LukeAngelOS -c dark -d /usr --sddm true || true
+  ./install.sh -n LukeAngelOS -c light -d /usr --sddm true || true
+  cd ..
+fi
+
+# WhiteSur GTK (for GTK apps under KDE)
+if [ ! -d WhiteSur-gtk-theme ]; then
+  git clone --depth=1 https://github.com/vinceliuice/WhiteSur-gtk-theme.git
+fi
+if [ -d WhiteSur-gtk-theme ]; then
+  cd WhiteSur-gtk-theme
+  # Install both dark and light variants
+  ./install.sh -d /usr --theme dark,light || true
+  cd ..
+fi
+
+rm -rf "$WORK" || true
