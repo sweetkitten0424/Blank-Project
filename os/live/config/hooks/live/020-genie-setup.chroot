@@ -99,14 +99,14 @@ exec gamemoderun steam "$@"
 EOS
 chmod +x /usr/local/bin/genie-steam
 
-# Simple KDE defaults and theming
+# Simple KDE defaults and theming (macOS Sequoia Dark)
 mkdir -p "$SKEL/.config" "$SKEL/Desktop" "$SKEL/.config/Kvantum" "$SKEL/.config/gtk-3.0" "$SKEL/.config/gtk-4.0"
 cat >"$SKEL/.config/kdeglobals" <<'EOF'
 [$Version]
 update_info=filepicker.upd:filepicker-remove-old-actions
 
 [General]
-ColorScheme=BreezeDark
+ColorScheme=WhiteSurDark
 Name=Luke Angel OS
 
 [KDE]
@@ -116,8 +116,8 @@ widgetStyle=kvantum
 Theme=WhiteSur-dark
 
 [WM]
-activeBackground=#1e293b
-inactiveBackground=#0f172a
+activeBackground=#0f1115
+inactiveBackground=#0a0c10
 
 [Fonts]
 # Inter is a good SF Pro substitute on Linux
@@ -134,13 +134,19 @@ cat >"$SKEL/.config/kcminputrc" <<'EOF'
 cursorTheme=WhiteSur-cursors
 EOF
 
-# Kvantum theme selection (requires kvantum-themes)
+# Prefer WhiteSurDark Kvantum theme
 cat >"$SKEL/.config/Kvantum/kvantum.kvconfig" <<'EOF'
 [General]
-theme=KvArcDark
+theme=WhiteSurDark
 EOF
 
-# GTK theming to match WhiteSur
+# Plasma theme (dark)
+cat >"$SKEL/.config/plasmarc" <<'EOF'
+[Theme]
+name=WhiteSurDark
+EOF
+
+# GTK theming to match WhiteSur Dark
 cat >"$SKEL/.config/gtk-3.0/settings.ini" <<'EOF'
 [Settings]
 gtk-theme-name=WhiteSur-Dark
