@@ -61,17 +61,17 @@ cat >/etc/skel/.config/latte/LukeAngelDock.layout.latte <<'EOF'
           {
             "type": "panel",
             "alignment": "Left",
-            "background": { "opacity": 0.5, "blur": true },
-            "behaviour": { "panelPosition": "Top", "screenEdgeMargin": 0, "autoHide": "None" },
-            "geometry": { "length": 1.0, "thickness": 32, "lengthType": "Percent" },
-            "iconSize": 20,
+            "background": { "opacity": 0.45, "blur": true },
+            "behaviour": { "panelPosition": "Top", "screenEdgeMargin": 6, "autoHide": "None" },
+            "geometry": { "length": 1.0, "thickness": 36, "lengthType": "Percent" },
+            "iconSize": 18,
             "plasmoids": [
               "org.kde.plasma.appmenu",
               "org.kde.plasma.panelspacer",
               "org.kde.plasma.systemtray",
               "org.kde.plasma.digitalclock"
             ],
-            "digitalclock": { "showDate": false, "use24hFormat": 2 }
+            "digitalclock": { "showDate": true, "use24hFormat": 0 }
           }
         ]
       }
