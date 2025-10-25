@@ -22,7 +22,7 @@ positions=
 toolBoxButtonState=topcenter
 
 [Containments][1][Wallpaper][org.kde.image][General]
-Image=/usr/share/backgrounds/genieos/default.png
+Image=/usr/share/backgrounds/luke-angel-os/default.png
 FillMode=2
 
 # Bottom dock (centered, large icons)

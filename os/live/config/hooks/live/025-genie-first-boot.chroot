@@ -8,7 +8,7 @@ cat >/usr/local/bin/genie-first-boot <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
 
-FLAG="$HOME/.config/genieos/firstboot_done"
+FLAG="$HOME/.config/lukeangelos/firstboot_done"
 mkdir -p "$(dirname "$FLAG")"
 
 if [[ -f "$FLAG" ]]; then
@@ -34,9 +34,9 @@ ask_yn() {
 
 info() {
   if has_cmd kdialog; then
-    kdialog --msgbox "$1" --title "GenieOS First-boot"
+    kdialog --msgbox "$1" --title "Luke Angel OS — First boot"
   elif has_cmd zenity; then
-    zenity --info --text="$1" --title="GenieOS First-boot"
+    zenity --info --text="$1" --title="Luke Angel OS — First boot"
   else
     echo "$1"
   fi
@@ -52,13 +52,12 @@ run_term() {
 }
 
 # 1) Set wallpaper if bundled
-WALLPAPER_SYS="$(ls -1 /usr/share/backgrounds/genieos/default.* 2>/dev/null | head -n1 || true)"
+WALLPAPER_SYS="$(ls -1 /usr/share/backgrounds/luke-angel-os/default.* 2>/dev/null | head -n1 || true)"
 if [[ -n "${WALLPAPER_SYS:-}" ]]; then
-  if ask_yn "Wallpaper" "Apply default GenieOS wallpaper?"; then
+  if ask_yn "Wallpaper" "Apply default Luke Angel OS wallpaper?"; then
     if has_cmd plasma-apply-wallpaperimage; then
       plasma-apply-wallpaperimage "$WALLPAPER_SYS" || true
     else
-      # Fallback: try to use Plasma config via DBus script
       :
     fi
   fi
@@ -83,7 +82,6 @@ elif echo "$GPU_INFO" | grep -qi amd; then
     run_term "sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers mesa-vulkan-drivers:i386 && echo 'Done.'"
   fi
 else
-  # Intel typically OK with defaults (Mesa is included)
   :
 fi
 
@@ -96,7 +94,7 @@ fi
 
 # 5) Finish
 touch "$FLAG"
-info "Setup complete. You can rerun this wizard from the Applications menu: GenieOS First Boot."
+info "Setup complete. You can rerun this wizard from the Applications menu: Luke Angel OS — First Boot."
 exit 0
 EOF
 chmod +x /usr/local/bin/genie-first-boot
@@ -105,7 +103,7 @@ chmod +x /usr/local/bin/genie-first-boot
 mkdir -p /etc/skel/.config/autostart
 cat >/etc/skel/.config/autostart/genie-first-boot.desktop <<'EOF'
 [Desktop Entry]
-Name=GenieOS First Boot
+Name=Luke Angel OS — First Boot
 Comment=Guides you through GPU drivers and Windows app setup
 Exec=/usr/local/bin/genie-first-boot
 Terminal=false
