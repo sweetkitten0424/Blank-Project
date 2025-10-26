@@ -25,9 +25,9 @@ if [ -f /etc/locale.gen ]; then
 fi
 update-locale LANG=en_US.UTF-8
 
-# Plymouth splash theme -> Ubuntu branding
+# Plymouth splash theme -> Luke Angel OS branding (macOS-like)
 if command -v plymouth-set-default-theme >/dev/null 2>&1; then
-  plymouth-set-default-theme ubuntu-logo -R || true
+  plymouth-set-default-theme lukeangelos -R || true
 fi
 
 # Enable multiarch for 32-bit Windows apps and install i386 bits

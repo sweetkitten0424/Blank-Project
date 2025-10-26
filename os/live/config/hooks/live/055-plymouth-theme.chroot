@@ -1,0 +1,96 @@
+#!/bin/sh
+set -eux
+
+# Install a macOS Sequoia-like Plymouth theme with centered logo and dark background.
+# If os/assets/boot-logo.(png|svg) exists, it will be used.
+
+THEME_DIR="/usr/share/plymouth/themes/lukeangelos"
+ASSETS_DIR="/opt/luke-angel-os-assets"
+LOGO_SRC=""
+for ext in png PNG svg SVG; do
+  if [ -f "$ASSETS_DIR/boot-logo.$ext" ]; then
+    LOGO_SRC="$ASSETS_DIR/boot-logo.$ext"
+    break
+  fi
+done
+
+mkdir -p "$THEME_DIR"
+
+# Copy logo if provided
+if [ -n "${LOGO_SRC:-}" ]; then
+  cp -f "$LOGO_SRC" "$THEME_DIR/logo.${LOGO_SRC##*.}"
+else
+  # Fallback: create a tiny transparent placeholder to avoid missing file errors
+  printf '\211PNG\r\n\032\n\000\000\000\rIHDR\000\000\000\001\000\000\000\001\010\006\000\000\000\037\365\320\206\000\000\000\012IDATx\234c\000\001\000\000\005\000\001\r\n\032\262\000\000\000\000IEND\256B`\202' > "$THEME_DIR/logo.png"
+fi
+
+# Create the Plymouth script (simple centered logo with progress bar)
+cat >"$THEME_DIR/lukeangelos.script" <<'EOF'
+# Plymouth script: dark background with centered logo and thin progress bar
+Window.SetBackgroundTopColor (Color (0.07, 0.07, 0.09));    # near-black, slight blue tint
+Window.SetBackgroundBottomColor (Color (0.07, 0.07, 0.09));
+
+logo_path = "logo.png";
+# Support svg fallback
+if FileExists ("logo.svg") then
+  logo_path = "logo.svg";
+end if
+
+# Centered logo sprite
+logo = Image (logo_path);
+scale = 0.32; # scale for high-res logos
+logo.SetX (Window.GetWidth () / 2 - (logo.GetWidth () * scale) / 2);
+logo.SetY (Window.GetHeight () / 2 - (logo.GetHeight () * scale) / 2 - Window.GetHeight () * 0.06);
+logo.SetScale (scale, scale);
+logo.Show ();
+
+# Simple progress bar
+bar_width = Window.GetWidth () * 0.30;
+bar_height = 6;
+bar_x = (Window.GetWidth () - bar_width) / 2;
+bar_y = logo.GetY () + (logo.GetHeight () * scale) + 40;
+
+bg = Rectangle (bar_width, bar_height);
+bg.SetX (bar_x);
+bg.SetY (bar_y);
+bg.SetColor (Color (0.20, 0.22, 0.26)); # subtle dark track
+bg.SetZ (1);
+bg.Show ();
+
+fg = Rectangle (1, bar_height);
+fg.SetX (bar_x);
+fg.SetY (bar_y);
+fg.SetColor (Color (0.85, 0.85, 0.90)); # light gray progress
+fg.SetZ (2);
+fg.Show ();
+
+# Update progress bar as boot progresses
+fun progress_callback (percent)
+  width = bar_width * percent;
+  if width &lt; 1 then
+    width = 1;
+  end if
+  fg.SetWidth (width);
+end fun
+
+Plymouth.SetUpdateStatusFunction (progress_callback);
+
+# Also react to keyboard (so theme remains responsive)
+fun on_keystroke (key)
+  # no-op
+end fun
+
+Plymouth.SetKeyboardInputFunction (on_keystroke);
+EOF
+
+# Theme config referencing the script plugin
+cat >"$THEME_DIR/lukeangelos.plymouth" <<'EOF'
+[Plymouth Theme]
+Name=Luke Angel OS
+Description=Luke Angel OS macOS Sequoia-style dark splash
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/lukeangelos
+ScriptFile=/usr/share/plymouth/themes/lukeangelos/lukeangelos.script
+EOF
