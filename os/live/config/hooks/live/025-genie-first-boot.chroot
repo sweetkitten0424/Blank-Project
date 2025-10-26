@@ -108,14 +108,25 @@ else
   :
 fi
 
-# 4) Proton-GE check
+# 4) Choose Ubuntu mirror (optional)
+if ask_yn "Ubuntu Mirror" "Would you like to choose a download server (APT mirror) now?"; then
+  if has_cmd software-properties-qt; then
+    software-properties-qt &
+  elif has_cmd software-properties-gtk; then
+    software-properties-gtk &
+  else
+    info "Mirror selection tool not available."
+  fi
+fi
+
+# 5) Proton-GE check
 if ask_yn "Proton-GE" "Open ProtonUp-Qt to manage Proton-GE versions?"; then
   if has_cmd flatpak; then
     flatpak run net.davidotek.pupgui2 &
   fi
 fi
 
-# 5) Finish
+# 6) Finish
 touch "$FLAG"
 info "Setup complete. You can rerun this wizard from the Applications menu: Luke Angel OS — First Boot."
 exit 0
@@ -127,7 +138,7 @@ mkdir -p /etc/skel/.config/autostart
 cat >/etc/skel/.config/autostart/genie-first-boot.desktop <<'EOF'
 [Desktop Entry]
 Name=Luke Angel OS — First Boot
-Comment=Guides you through GPU drivers and Windows app setup
+Comment=Guides you through wallpaper, mirrors, GPU drivers, and Windows app setup
 Exec=/usr/local/bin/genie-first-boot
 Terminal=false
 Type=Application

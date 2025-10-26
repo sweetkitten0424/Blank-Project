@@ -66,6 +66,10 @@ calamares
 qml-module-qtquick-controls2
 qml-module-qtgraphicaleffects
 
+# Mirror selection tools
+software-properties-qt
+netselect-apt
+
 # Niceties
 nala
 network-manager
