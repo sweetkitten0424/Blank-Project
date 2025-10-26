@@ -4,8 +4,7 @@
 */
 DefinitionBlock ("", "SSDT", 2, "OC", "PLUG", 0x00000000)
 {
-    External (_SB_.PR00, ProcessorObj)    // Some firmwares
-    External (_PR_.CPU0, ProcessorObj)    // Common path
+    External (\_PR.CPU0, ProcessorObj)    // Common path
 
     Scope (\_SB)
     {

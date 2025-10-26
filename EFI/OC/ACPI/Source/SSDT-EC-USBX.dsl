@@ -4,9 +4,9 @@
 */
 DefinitionBlock ("", "SSDT", 2, "OC", "ECUSBX", 0x00000000)
 {
-    External (_SB_.PCI0, DeviceObj)
+    External (\_SB.PCI0, DeviceObj)
 
-    Scope (_SB.PCI0)
+    Scope (\_SB.PCI0)
     {
         Device (EC)
         {

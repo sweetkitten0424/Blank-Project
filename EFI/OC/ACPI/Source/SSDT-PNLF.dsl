@@ -4,8 +4,8 @@
 */
 DefinitionBlock ("", "SSDT", 2, "OC", "PNLF", 0x00000000)
 {
-    External (_SB_.PCI0.IGPU, DeviceObj)
-    Scope (_SB.PCI0.IGPU)
+    External (\_SB.PCI0.IGPU, DeviceObj)
+    Scope (\_SB.PCI0.IGPU)
     {
         Device (PNLF)
         {

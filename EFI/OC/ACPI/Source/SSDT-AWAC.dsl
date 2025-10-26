@@ -1,11 +1,12 @@
 /*
-  Disable AWAC timer if present, fallback to RTC
-  Based on Dortania SSDT-AWAC
+  Disable AWAC timer if present, fallback to legacy RTC
+  Based on Dortania SSDT-AWAC. Targets LPC bridge device (LPCB).
 */
 DefinitionBlock ("", "SSDT", 2, "OC", "AWAC", 0x00000000)
 {
-    External (_SB_.PCI0.LPC0, DeviceObj)
-    Scope (_SB.PCI0)
+    External (\_SB.PCI0.LPCB, DeviceObj)
+
+    Scope (\_SB.PCI0.LPCB)
     {
         Device (AWAC)
         {

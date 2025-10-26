@@ -5,9 +5,9 @@
 */
 DefinitionBlock ("", "SSDT", 2, "OC", "DGPUOFF", 0x00000000)
 {
-    External (_SB_.PCI0.PEG0.PEGP, DeviceObj)
+    External (\_SB.PCI0.PEG0.PEGP, DeviceObj)
 
-    Scope (_SB.PCI0.PEG0.PEGP)
+    Scope (\_SB.PCI0.PEG0.PEGP)
     {
         Method (_INI, 0, NotSerialized)
         {
