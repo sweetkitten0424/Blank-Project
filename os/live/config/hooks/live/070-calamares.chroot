@@ -1,0 +1,145 @@
+#!/bin/sh
+set -eux
+
+# Configure Calamares with Luke Angel OS branding and macOS Sequoia Dark styling.
+
+# Ensure directories
+mkdir -p /etc/calamares/branding/lukeangelos
+mkdir -p /usr/share/applications
+mkdir -p /etc/skel/Desktop
+
+# Try to pick a background image from our OS wallpapers
+BG="$(ls -1 /usr/share/backgrounds/luke-angel-os/* 2>/dev/null | head -n1 || true)"
+
+# Use boot logo for Calamares if present, else fallback to same background
+ASSETS="/opt/luke-angel-os-assets"
+LOGO=""
+for ext in png PNG svg SVG; do
+  if [ -f "$ASSETS/boot-logo.$ext" ]; then
+    LOGO="$ASSETS/boot-logo.$ext"
+    break
+  fi
+done
+
+if [ -n "$LOGO" ]; then
+  install -Dm0644 "$LOGO" /etc/calamares/branding/lukeangelos/logo.${LOGO##*.}
+fi
+
+# Branding descriptor
+cat >/etc/calamares/branding/lukeangelos/branding.desc <<EOF
+---
+name: "lukeangelos"
+window: 
+  maximized: true
+sidebar:
+  background: "#111318"
+  foreground: "#EAEAF0"
+style:
+  sidebar: "dark"
+  # Fonts - Inter as SF Pro substitute
+  font:
+    family: "Inter"
+    size: 11
+strings:
+  productName: "Luke Angel OS"
+  version: "1.0.0"
+  welcomeTitle: "Install Luke Angel OS"
+  welcomeMessage: "Welcome to the Luke Angel OS installer."
+images:
+  productLogo: "logo.png"
+  background: "background.jpg"
+slideshow: 
+  # You can add a custom slideshow here later
+  enabled: false
+EOF
+
+# Copy background as generic filename the branding references
+if [ -n "$BG" ]; then
+  cp -f "$BG" /etc/calamares/branding/lukeangelos/background.jpg || true
+fi
+
+# Stylesheet to mimic macOS Sequoia dark
+cat >/etc/calamares/branding/lukeangelos/style.qss <<'EOF'
+* {
+  font-family: "Inter";
+  color: #EAEAF0;
+}
+QWidget {
+  background-color: #111318;
+}
+QGroupBox, QFrame {
+  border: 1px solid #1e2128;
+  border-radius: 6px;
+}
+QPushButton {
+  background-color: #2a2e36;
+  border: 1px solid #323743;
+  padding: 6px 12px;
+  border-radius: 8px;
+}
+QPushButton:hover { background-color: #343946; }
+QPushButton:pressed { background-color: #3c4250; }
+QLineEdit, QComboBox, QTextEdit {
+  background-color: #1a1d23;
+  border: 1px solid #2b303a;
+  border-radius: 6px;
+  padding: 6px;
+}
+QProgressBar {
+  border: 0px;
+  background-color: #1a1d23;
+  height: 6px;
+  border-radius: 3px;
+}
+QProgressBar::chunk {
+  background-color: #e6e7ea;
+  border-radius: 3px;
+}
+EOF
+
+# Global Calamares config to reference branding (simple defaults)
+mkdir -p /etc/calamares
+if [ ! -f /etc/calamares/settings.conf ]; then
+  cat >/etc/calamares/settings.conf <<'EOF'
+---
+modules-search:
+  - /usr/lib/calamares/modules
+  - /usr/share/calamares/modules
+
+sequence:
+  - show:
+      branding: true
+      welcome: true
+  - exec: partition
+  - show: 
+      mount: true
+  - exec: locale
+  - exec: keyboard
+  - exec: users
+  - exec: summary
+  - exec: install
+  - exec: finished
+
+branding: "lukeangelos"
+
+oem-setup: false
+dont-chroot: false
+EOF
+fi
+
+# Desktop launcher (Applications + Desktop)
+cat >/usr/share/applications/lukeangelos-calamares.desktop <<'EOF'
+[Desktop Entry]
+Name=Install Luke Angel OS
+Comment=Install Luke Angel OS on your computer
+Exec=pkexec calamares
+Icon=calamares
+Terminal=false
+Type=Application
+Categories=Qt;System;X-KDE-System-Settings;
+Keywords=installer;calamares;setup;install;
+EOF
+
+chmod 644 /usr/share/applications/lukeangelos-calamares.desktop
+cp -f /usr/share/applications/lukeangelos-calamares.desktop /etc/skel/Desktop/Install Luke Angel OS.desktop || true
+chmod +x "/etc/skel/Desktop/Install Luke Angel OS.desktop"

@@ -61,10 +61,10 @@ plasma-discover-backend-flatpak
 steam-devices
 joystick
 
-# Ubuntu installer (Ubiquity) and live boot helpers
-ubiquity
-ubiquity-frontend-kde
-casper
+# Installer: Calamares (themed)
+calamares
+qml-module-qtquick-controls2
+qml-module-qtgraphicaleffects
 
 # Niceties
 nala
