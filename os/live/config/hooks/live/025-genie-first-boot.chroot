@@ -32,26 +32,6 @@ ask_yn() {
   fi
 }
 
-choose_one() {
-  # args: title, prompt, array_of_items
-  local title="$1"; shift
-  local prompt="$1"; shift
-  local items=("$@")
-  if has_cmd kdialog; then
-    kdialog --radiolist "$prompt" "${items[@]}" --title "$title"
-  elif has_cmd zenity; then
-    local joined
-    joined=$(printf "%s\n" "${items[@]}")
-    zenity --list --radiolist --column "Pick" --column "Wallpaper" $(printf "FALSE %s " ${items[@]}) --title="$title" --text="$prompt"
-  else
-    echo "$title"
-    select opt in "${items[@]}"; do
-      echo "$opt"
-      break
-    done
-  fi
-}
-
 info() {
   if has_cmd kdialog; then
     kdialog --msgbox "$1" --title "Luke Angel OS — First boot"
@@ -71,26 +51,25 @@ run_term() {
   fi
 }
 
-# 1) Wallpaper selection if multiple are present
-mapfile -t WPS < <(ls -1 /usr/share/backgrounds/luke-angel-os/wallpaper*.* 2>/dev/null || true)
+# 1) Wallpaper selection if multiple are present (any jpg/png in backgrounds dir)
+mapfile -t WPS < <(ls -1 /usr/share/backgrounds/luke-angel-os/*.{jpg,jpeg,png,JPG,JPEG,PNG} 2>/dev/null || true)
 if [[ "${#WPS[@]}" -gt 1 ]]; then
-  # Build a kdialog list: requires pairs of tag and label; use path as both
-  PAIRS=()
-  for w in "${WPS[@]}"; do
-    PAIRS+=("FALSE" "$w")
-  done
-  # kdialog radiolist expects: [on/off label]...; We'll pick via kdialog or zenity
+  TITLE="Wallpaper"
+  PROMPT="Choose your wallpaper"
   PICK=""
   if has_cmd kdialog; then
-    PICK=$(kdialog --radiolist "Choose your wallpaper" "${PAIRS[@]}" --title "Wallpaper")
+    # kdialog radiolist requires: on/off label ... ; using file paths as labels
+    ARGS=()
+    for w in "${WPS[@]}"; do ARGS+=("FALSE" "$w"); done
+    PICK=$(kdialog --radiolist "$PROMPT" "${ARGS[@]}" --title "$TITLE")
   elif has_cmd zenity; then
-    # zenity radiolist requires triplets; we'll generate via printf
-    PICK=$(zenity --list --radiolist --column "Pick" --column "Wallpaper" $(printf "FALSE %q " "${WPS[@]}") --title="Wallpaper" --text="Choose your wallpaper")
+    # zenity radiolist requires triplets: TRUE/FALSE value text
+    ZARGS=()
+    for w in "${WPS[@]}"; do ZARGS+=("FALSE" "$w" "$w"); done
+    PICK=$(zenity --list --radiolist --column "Pick" --column "File" --column "Wallpaper" "${ZARGS[@]}" --title="$TITLE" --text="$PROMPT" || true)
   else
-    echo "Choose your wallpaper:"
-    select opt in "${WPS[@]}"; do
-      PICK="$opt"; break
-    done
+    echo "$PROMPT:"
+    select opt in "${WPS[@]}"; do PICK="$opt"; break; done
   fi
   if [[ -n "${PICK:-}" ]] && has_cmd plasma-apply-wallpaperimage; then
     plasma-apply-wallpaperimage "$PICK" || true

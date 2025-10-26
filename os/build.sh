@@ -26,20 +26,24 @@ if [[ -d "$ASSETS_DIR" ]]; then
   mkdir -p "$INCLUDES_DIR/opt/luke-angel-os-assets"
   rsync -a --delete "$ASSETS_DIR"/ "$INCLUDES_DIR/opt/luke-angel-os-assets"/ 2>/dev/null || true
 
-  # Copy all wallpapers matching wallpaper* to system backgrounds
-  mapfile -t wps < <(ls -1 "$ASSETS_DIR"/wallpaper*.* 2>/dev/null || true)
+  # Copy any wallpapers found in assets to system backgrounds, preserving names
+  mapfile -t wps < <(ls -1 "$ASSETS_DIR"/*.{jpg,jpeg,png,JPG,JPEG,PNG} 2>/dev/null || true)
   if [[ "${#wps[@]}" -gt 0 ]]; then
     mkdir -p "$INCLUDES_DIR/usr/share/backgrounds/luke-angel-os"
-    idx=1
     for f in "${wps[@]}"; do
-      ext="${f##*.}"
-      cp -f "$f" "$INCLUDES_DIR/usr/share/backgrounds/luke-angel-os/wallpaper${idx}.${ext}" || true
-      ((idx++))
+      base="$(basename "$f")"
+      cp -f "$f" "$INCLUDES_DIR/usr/share/backgrounds/luke-angel-os/$base" || true
     done
-    # Also set wallpaper1 as default.png if a PNG/JPG exists
-    first="${wps[0]}"
-    ext="${first##*.}"
-    cp -f "$first" "$INCLUDES_DIR/usr/share/backgrounds/luke-angel-os/default.${ext}" || true
+    # If a sequoia dark exists, prefer that as default; else first file
+    preferred="$(ls -1 "$ASSETS_DIR"/*sequoia*dark* 2>/dev/null | head -n1 || true)"
+    if [[ -n "${preferred:-}" ]]; then
+      ext="${preferred##*.}"
+      cp -f "$preferred" "$INCLUDES_DIR/usr/share/backgrounds/luke-angel-os/default.${ext}" || true
+    else
+      first="${wps[0]}"
+      ext="${first##*.}"
+      cp -f "$first" "$INCLUDES_DIR/usr/share/backgrounds/luke-angel-os/default.${ext}" || true
+    fi
   fi
 fi
 
