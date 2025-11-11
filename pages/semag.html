@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>All Games (Selenite) — Retro CoolMathGames Clone</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link href="../css/styles.css" rel="stylesheet">
+  <script defer src="../js/semag_list.js"></script>
+  <script defer>
+    document.addEventListener('DOMContentLoaded', () => {
+      const list = window.SEMAG_GAMES || [];
+      const grid = document.getElementById('gameGrid');
+      const search = document.getElementById('search');
+
+      function render(q = '') {
+        grid.innerHTML = '';
+        const ql = q.trim().toLowerCase();
+        list
+          .filter(g => !ql || g.title.toLowerCase().includes(ql))
+          .forEach(g => {
+            const article = document.createElement('article');
+            article.className = 'game-card';
+            article.dataset.title = g.title;
+            article.innerHTML = `
+              <a href="../games/semag_player.html?game=${encodeURIComponent(g.id)}" class="thumb">
+                <div class="thumb-inner"><div class="fake-thumb mines-thumb"></div></div>
+              </a>
+              <div class="card-meta">
+                <h3 class="card-title"><a href="../games/semag_player.html?game=${encodeURIComponent(g.id)}">${g.title}</a></h3>
+                <p class="card-sub">${(g.tags || []).join(' • ')}</p>
+              </div>
+            `;
+            grid.appendChild(article);
+          });
+      }
+
+      render();
+
+      if (search) {
+        search.addEventListener('input', (e) => render(e.target.value));
+      }
+    });
+  </script>
+</head>
+<body>
+  <header class="cmg-header">
+    <div class="top-bar">
+      <div class="bar-seg seg-green"></div>
+      <div class="bar-seg seg-yellow"></div>
+      <div class="bar-seg seg-pink"></div>
+      <div class="bar-seg seg-cyan"></div>
+    </div>
+    <div class="header-inner">
+      <a href="../index.html" class="logo">CoolMath<span>Games</span></a>
+      <nav class="main-nav">
+        <button class="nav-toggle" aria-label="Toggle menu">☰</button>
+        <ul class="nav-links">
+          <li><a href="../index.html">Games</a></li>
+          <li><a href="./math.html">Math</a></li>
+          <li><a href="./logic.html">Logic</a></li>
+          <li><a href="./skill.html">Skill</a></li>
+          <li><a href="./new.html">New</a></li>
+          <li><a class="active" href="./semag.html">All (Selenite)</a></li>
+        </ul>
+      </nav>
+      <div class="header-actions">
+        <input id="search" type="text" placeholder="Search…" aria-label="Search">
+        <button class="btn retro-btn" id="themeToggle">Dark</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="content">
+      <section class="hero">
+        <div class="hero-text">
+          <h1>All Games from Selenite</h1>
+          <p>Mass import from the Selenite <code>semag</code> library. Copy folders into <code>assets/semag/</code> and they’ll launch here.</p>
+          <div class="hero-actions">
+            <a class="btn ghost-btn" href="../index.html">Back to Home</a>
+          </div>
+        </div>
+      </section>
+
+      <section class="grid">
+        <h2 class="section-title">Games</h2>
+        <div class="card-grid" id="gameGrid"></div>
+      </section>
+    </section>
+  </main>
+
+  <footer class="cmg-footer">
+    <div class="footer-inner">
+      <p class="copyright">© Retro CoolMathGames Clone — Selenite Import</p>
+    </div>
+  </footer>
+  <script src="../js/main.js"></script>
+</body>
+</html>
