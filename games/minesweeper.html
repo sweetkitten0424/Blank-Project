@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Minesweeper — CoolMathGames Clone</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link href="../css/styles.css" rel="stylesheet">
+  <style>
+    .game-wrap { background: var(--bg-2); border: 1px solid var(--border); border-radius: 14px; padding: 16px; display: grid; grid-template-columns: 1fr 280px; gap: 16px; }
+    .board { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px; width: max-content; margin: 0 auto; }
+    .grid { display: grid; grid-template-columns: repeat(10, 34px); gap: 6px; }
+    .cell { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 6px; background: #0a1726; color: #e7f2ff; border: 1px solid #1d3a5b; cursor: pointer; user-select: none; }
+    .cell.revealed { background: #12263f; border-color: #1d3a5b; cursor: default; }
+    .cell.flag { background: #263238; color: #ffcc00; }
+    .panel { background: var(--bg-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px; height: max-content; }
+    .meta-row { display: flex; gap: 10px; align-items: center; margin: 8px 0 12px; }
+    .meta-pill { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; min-width: 100px; text-align: center; }
+    @media (max-width: 860px) { .game-wrap { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header class="cmg-header">
+    <div class="top-bar">
+      <div class="bar-seg seg-green"></div>
+      <div class="bar-seg seg-yellow"></div>
+      <div class="bar-seg seg-pink"></div>
+      <div class="bar-seg seg-cyan"></div>
+    </div>
+    <div class="header-inner">
+      <a href="../index.html" class="logo">CoolMath<span>Games</span></a>
+      <nav class="main-nav">
+        <button class="nav-toggle" aria-label="Toggle menu">☰</button>
+        <ul class="nav-links">
+          <li><a href="../index.html">Games</a></li>
+          <li><a href="../pages/logic.html" class="active">Logic</a></li>
+          <li><a href="../pages/math.html">Math</a></li>
+          <li><a href="../pages/skill.html">Skill</a></li>
+          <li><a href="../pages/new.html">New</a></li>
+        </ul>
+      </nav>
+      <div class="header-actions">
+        <input id="search" type="text" placeholder="Search…" aria-label="Search">
+        <button class="btn retro-btn" id="themeToggle">Dark</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="content">
+      <section class="hero">
+        <div class="hero-text">
+          <h1>Minesweeper</h1>
+          <p>Left click to reveal. Right click to flag. Clear all safe cells. Press R to restart.</p>
+          <div class="hero-actions">
+            <a class="btn retro-btn" href="#" id="startMines">Start</a>
+            <a class="btn ghost-btn" href="../pages/logic.html">Back to Logic</a>
+          </div>
+        </div>
+      </section>
+
+      <section class="game-wrap">
+        <div class="board">
+          <div class="grid" id="grid"></div>
+        </div>
+        <aside class="panel">
+          <h3>Stats</h3>
+          <div class="meta-row">
+            <div class="meta-pill"><strong>Mines</strong><div id="mineCount">0</div></div>
+            <div class="meta-pill"><strong>Flags</strong><div id="flagCount">0</div></div>
+          </div>
+          <h3>Controls</h3>
+          <div>Left Click — reveal</div>
+          <div>Right Click — flag</div>
+          <div>R — restart</div>
+          <a class="back-link" href="../index.html" style="display:inline-block;margin-top:10px;color:var(--yellow);text-decoration:none;">« Back</a>
+        </aside>
+      </section>
+    </section>
+  </main>
+
+  <footer class="cmg-footer">
+    <div class="footer-inner">
+      <p class="copyright">© Retro CoolMathGames Clone — Minesweeper</p>
+    </div>
+  </footer>
+
+  <script src="../js/main.js"></script>
+  <script src="../js/games/minesweeper.js"></script>
+</body>
+</html>

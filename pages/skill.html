@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Skill Games — Retro CoolMathGames Clone</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link href="../css/styles.css" rel="stylesheet">
+</head>
+<body>
+  <header class="cmg-header">
+    <div class="top-bar">
+      <div class="bar-seg seg-green"></div>
+      <div class="bar-seg seg-yellow"></div>
+      <div class="bar-seg seg-pink"></div>
+      <div class="bar-seg seg-cyan"></div>
+    </div>
+    <div class="header-inner">
+      <a href="../index.html" class="logo">CoolMath<span>Games</span></a>
+      <nav class="main-nav">
+        <button class="nav-toggle" aria-label="Toggle menu">☰</button>
+        <ul class="nav-links">
+          <li><a href="../index.html">Games</a></li>
+          <li><a href="./math.html">Math</a></li>
+          <li><a href="./logic.html">Logic</a></li>
+          <li><a class="active" href="./skill.html">Skill</a></li>
+          <li><a href="./new.html">New</a></li>
+        </ul>
+      </nav>
+      <div class="header-actions">
+        <input id="search" type="text" placeholder="Search…" aria-label="Search">
+        <button class="btn retro-btn" id="themeToggle">Dark</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="content">
+      <section class="hero">
+        <div class="hero-text">
+          <h1>Skill & Reflex</h1>
+          <p>Fast-paced classics that test timing, precision, and strategy.</p>
+        </div>
+      </section>
+
+      <section class="grid">
+        <h2 class="section-title">Skill Games</h2>
+        <div class="card-grid" id="gameGrid">
+          <article class="game-card" data-title="Snake Classic">
+            <a href="../games/snake.html" class="thumb">
+              <div class="thumb-inner"><div class="fake-thumb snake-thumb"></div></div>
+            </a>
+            <div class="card-meta">
+              <h3 class="card-title"><a href="../games/snake.html">Snake Classic</a></h3>
+              <p class="card-sub">Skill • Logic • Retro</p>
+            </div>
+          </article>
+
+          <article class="game-card" data-title="Tetris">
+            <a href="../games/tetris.html" class="thumb">
+              <div class="thumb-inner"><div class="fake-thumb tetris-thumb"></div></div>
+            </a>
+            <div class="card-meta">
+              <h3 class="card-title"><a href="../games/tetris.html">Tetris</a></h3>
+              <p class="card-sub">Skill • Classic</p>
+            </div>
+          </article>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <footer class="cmg-footer">
+    <div class="footer-inner">
+      <p class="copyright">© Retro CoolMathGames Clone — Skill</p>
+    </div>
+  </footer>
+  <script src="../js/main.js"></script>
+</body>
+</html>

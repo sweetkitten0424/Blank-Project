@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>New Games — Retro CoolMathGames Clone</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link href="../css/styles.css" rel="stylesheet">
+</head>
+<body>
+  <header class="cmg-header">
+    <div class="top-bar">
+      <div class="bar-seg seg-green"></div>
+      <div class="bar-seg seg-yellow"></div>
+      <div class="bar-seg seg-pink"></div>
+      <div class="bar-seg seg-cyan"></div>
+    </div>
+    <div class="header-inner">
+      <a href="../index.html" class="logo">CoolMath<span>Games</span></a>
+      <nav class="main-nav">
+        <button class="nav-toggle" aria-label="Toggle menu">☰</button>
+        <ul class="nav-links">
+          <li><a href="../index.html">Games</a></li>
+          <li><a href="./math.html">Math</a></li>
+          <li><a href="./logic.html">Logic</a></li>
+          <li><a href="./skill.html">Skill</a></li>
+          <li><a class="active" href="./new.html">New</a></li>
+        </ul>
+      </nav>
+      <div class="header-actions">
+        <input id="search" type="text" placeholder="Search…" aria-label="Search">
+        <button class="btn retro-btn" id="themeToggle">Dark</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="content">
+      <section class="hero">
+        <div class="hero-text">
+          <h1>New & Recently Added</h1>
+          <p>The latest additions with retro charm and modern polish.</p>
+        </div>
+      </section>
+
+      <section class="grid">
+        <h2 class="section-title">Latest Games</h2>
+        <div class="card-grid" id="gameGrid">
+          <article class="game-card" data-title="2048">
+            <a href="../games/2048.html" class="thumb">
+              <div class="thumb-inner"><div class="fake-thumb two048-thumb"></div></div>
+            </a>
+            <div class="card-meta">
+              <h3 class="card-title"><a href="../games/2048.html">2048</a></h3>
+              <p class="card-sub">Numbers • Strategy</p>
+            </div>
+          </article>
+
+          <article class="game-card" data-title="Minesweeper">
+            <a href="../games/minesweeper.html" class="thumb">
+              <div class="thumb-inner"><div class="fake-thumb mines-thumb"></div></div>
+            </a>
+            <div class="card-meta">
+              <h3 class="card-title"><a href="../games/minesweeper.html">Minesweeper</a></h3>
+              <p class="card-sub">Logic • Classic</p>
+            </div>
+          </article>
+
+          <article class="game-card" data-title="Sudoku">
+            <a href="../games/sudoku.html" class="thumb">
+              <div class="thumb-inner"><div class="fake-thumb sudoku-thumb"></div></div>
+            </a>
+            <div class="card-meta">
+              <h3 class="card-title"><a href="../games/sudoku.html">Sudoku</a></h3>
+              <p class="card-sub">Numbers • Logic</p>
+            </div>
+          </article>
+
+          <article class="game-card" data-title="Tetris">
+            <a href="../games/tetris.html" class="thumb">
+              <div class="thumb-inner"><div class="fake-thumb tetris-thumb"></div></div>
+            </a>
+            <div class="card-meta">
+              <h3 class="card-title"><a href="../games/tetris.html">Tetris</a></h3>
+              <p class="card-sub">Skill • Classic</p>
+            </div>
+          </article>
+
+          <article class="game-card" data-title="Checkers">
+            <a href="../games/checkers.html" class="thumb">
+              <div class="thumb-inner"><div class="fake-thumb checkers-thumb"></div></div>
+            </a>
+            <div class="card-meta">
+              <h3 class="card-title"><a href="../games/checkers.html">Checkers</a></h3>
+              <p class="card-sub">Strategy • Classic</p>
+            </div>
+          </article>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <footer class="cmg-footer">
+    <div class="footer-inner">
+      <p class="copyright">© Retro CoolMathGames Clone — New</p>
+    </div>
+  </footer>
+  <script src="../js/main.js"></script>
+</body>
+</html>
