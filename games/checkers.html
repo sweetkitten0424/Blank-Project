@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Checkers — CoolMathGames Clone</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link href="../css/styles.css" rel="stylesheet">
+  <style>
+    .game-wrap { background: var(--bg-2); border: 1px solid var(--border); border-radius: 14px; padding: 16px; display: grid; grid-template-columns: 1fr 280px; gap: 16px; }
+    .board { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px; width: max-content; margin: 0 auto; }
+    .grid { display: grid; grid-template-columns: repeat(8, 64px); gap: 0; }
+    .sq { width: 64px; height: 64px; display: grid; place-items: center; font-weight: 800; }
+    .dark { background: #12263f; }
+    .light { background: #0a1726; }
+    .piece { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; color: #06101a; }
+    .red { background: #ff4081; }
+    .black { background: #33bdf2; }
+    .king { box-shadow: inset 0 0 0 3px #ffcc00; }
+    .highlight { outline: 2px solid #00e676; }
+    .panel { background: var(--bg-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px; height: max-content; }
+    @media (max-width: 860px) { .game-wrap { grid-template-columns: 1fr; } .grid { grid-template-columns: repeat(8, 44px); } .sq { width: 44px; height: 44px; } .piece { width: 34px; height: 34px; } }
+  </style>
+</head>
+<body>
+  <header class="cmg-header">
+    <div class="top-bar">
+      <div class="bar-seg seg-green"></div>
+      <div class="bar-seg seg-yellow"></div>
+      <div class="bar-seg seg-pink"></div>
+      <div class="bar-seg seg-cyan"></div>
+    </div>
+    <div class="header-inner">
+      <a href="../index.html" class="logo">CoolMath<span>Games</span></a>
+      <nav class="main-nav">
+        <button class="nav-toggle" aria-label="Toggle menu">☰</button>
+        <ul class="nav-links">
+          <li><a href="../index.html">Games</a></li>
+          <li><a href="../pages/logic.html" class="active">Logic</a></li>
+          <li><a href="../pages/math.html">Math</a></li>
+          <li><a href="../pages/skill.html">Skill</a></li>
+          <li><a href="../pages/new.html">New</a></li>
+        </ul>
+      </nav>
+      <div class="header-actions">
+        <input id="search" type="text" placeholder="Search…" aria-label="Search">
+        <button class="btn retro-btn" id="themeToggle">Dark</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="content">
+      <section class="hero">
+        <div class="hero-text">
+          <h1>Checkers</h1>
+          <p>Two-player local play. Click a piece, then a highlighted square to move. Captures are mandatory when available. Press R to reset.</p>
+          <div class="hero-actions">
+            <a class="btn retro-btn" href="#" id="startCheckers">Start</a>
+            <a class="btn ghost-btn" href="../pages/logic.html">Back to Logic</a>
+          </div>
+        </div>
+      </section>
+
+      <section class="game-wrap">
+        <div class="board">
+          <div class="grid" id="grid"></div>
+        </div>
+        <aside class="panel">
+          <h3>Turn</h3>
+          <div id="turnText" class="meta-pill" style="display:inline-block;">Red</div>
+          <h3 style="margin-top:12px;">Controls</h3>
+          <div>Click piece → click destination</div>
+          <div>R — restart</div>
+          <a class="back-link" href="../index.html" style="display:inline-block;margin-top:10px;color:var(--yellow);text-decoration:none;">« Back</a>
+        </aside>
+      </section>
+    </section>
+  </main>
+
+  <footer class="cmg-footer">
+    <div class="footer-inner">
+      <p class="copyright">© Retro CoolMathGames Clone — Checkers</p>
+    </div>
+  </footer>
+
+  <script src="../js/main.js"></script>
+  <script src="../js/games/checkers.js"></script>
+</body>
+</html>

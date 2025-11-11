@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Tetris — CoolMathGames Clone</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link href="../css/styles.css" rel="stylesheet">
+  <style>
+    .game-wrap { background: var(--bg-2); border: 1px solid var(--border); border-radius: 14px; padding: 16px; display: grid; grid-template-columns: 1fr 280px; gap: 16px; }
+    .canvas-wrap { background: var(--card); border: 1px solid var(--border); border-radius: 12px; display: grid; place-items: center; overflow: hidden; }
+    canvas { background: #06101a; image-rendering: pixelated; border: 1px solid #0d2236; }
+    .panel { background: var(--bg-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px; height: max-content; }
+    .meta-row { display: flex; gap: 10px; align-items: center; margin: 8px 0 12px; }
+    .meta-pill { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; min-width: 100px; text-align: center; }
+    @media (max-width: 860px) { .game-wrap { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header class="cmg-header">
+    <div class="top-bar">
+      <div class="bar-seg seg-green"></div>
+      <div class="bar-seg seg-yellow"></div>
+      <div class="bar-seg seg-pink"></div>
+      <div class="bar-seg seg-cyan"></div>
+    </div>
+    <div class="header-inner">
+      <a href="../index.html" class="logo">CoolMath<span>Games</span></a>
+      <nav class="main-nav">
+        <button class="nav-toggle" aria-label="Toggle menu">☰</button>
+        <ul class="nav-links">
+          <li><a href="../index.html">Games</a></li>
+          <li><a href="../pages/skill.html" class="active">Skill</a></li>
+          <li><a href="../pages/math.html">Math</a></li>
+          <li><a href="../pages/logic.html">Logic</a></li>
+          <li><a href="../pages/new.html">New</a></li>
+        </ul>
+      </nav>
+      <div class="header-actions">
+        <input id="search" type="text" placeholder="Search…" aria-label="Search">
+        <button class="btn retro-btn" id="themeToggle">Dark</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="content">
+      <section class="hero">
+        <div class="hero-text">
+          <h1>Tetris</h1>
+          <p>Arrow keys to move, Up to rotate, Space to drop. Clear lines to score. Press R to restart.</p>
+          <div class="hero-actions">
+            <a class="btn retro-btn" href="#" id="startTetris">Start</a>
+            <a class="btn ghost-btn" href="../pages/skill.html">Back to Skill</a>
+          </div>
+        </div>
+      </section>
+
+      <section class="game-wrap">
+        <div class="canvas-wrap">
+          <canvas id="tetrisCanvas" width="300" height="600"></canvas>
+        </div>
+        <aside class="panel">
+          <h3>Stats</h3>
+          <div class="meta-row">
+            <div class="meta-pill"><strong>Score</strong><div id="scoreVal">0</div></div>
+            <div class="meta-pill"><strong>Lines</strong><div id="linesVal">0</div></div>
+          </div>
+          <h3>Controls</h3>
+          <div>Left/Right — move</div>
+          <div>Up — rotate</div>
+          <div>Down — soft drop</div>
+          <div>Space — hard drop</div>
+          <div>R — restart</div>
+          <a class="back-link" href="../index.html" style="display:inline-block;margin-top:10px;color:var(--yellow);text-decoration:none;">« Back</a>
+        </aside>
+      </section>
+    </section>
+  </main>
+
+  <footer class="cmg-footer">
+    <div class="footer-inner">
+      <p class="copyright">© Retro CoolMathGames Clone — Tetris</p>
+    </div>
+  </footer>
+
+  <script src="../js/main.js"></script>
+  <script src="../js/games/tetris.js"></script>
+</body>
+</html>

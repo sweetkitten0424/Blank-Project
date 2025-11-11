@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Sudoku — CoolMathGames Clone</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link href="../css/styles.css" rel="stylesheet">
+  <style>
+    .game-wrap { background: var(--bg-2); border: 1px solid var(--border); border-radius: 14px; padding: 16px; display: grid; grid-template-columns: 1fr 280px; gap: 16px; }
+    .board { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px; width: max-content; margin: 0 auto; }
+    .grid { display: grid; grid-template-columns: repeat(9, 44px); gap: 6px; }
+    .cell { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 8px; background: #0a1726; color: #e7f2ff; border: 1px solid #1d3a5b; cursor: pointer; }
+    .cell.prefilled { background: #12263f; color: #33bdf2; cursor: default; }
+    .cell.selected { outline: 2px solid #33bdf2; }
+    .panel { background: var(--bg-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px; height: max-content; }
+    .numbers { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 10px; }
+    .num-btn { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 8px; text-align: center; cursor: pointer; }
+    .num-btn:hover { background: #0e2238; }
+    @media (max-width: 860px) { .game-wrap { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header class="cmg-header">
+    <div class="top-bar">
+      <div class="bar-seg seg-green"></div>
+      <div class="bar-seg seg-yellow"></div>
+      <div class="bar-seg seg-pink"></div>
+      <div class="bar-seg seg-cyan"></div>
+    </div>
+    <div class="header-inner">
+      <a href="../index.html" class="logo">CoolMath<span>Games</span></a>
+      <nav class="main-nav">
+        <button class="nav-toggle" aria-label="Toggle menu">☰</button>
+        <ul class="nav-links">
+          <li><a href="../index.html">Games</a></li>
+          <li><a href="../pages/math.html" class="active">Math</a></li>
+          <li><a href="../pages/logic.html">Logic</a></li>
+          <li><a href="../pages/skill.html">Skill</a></li>
+          <li><a href="../pages/new.html">New</a></li>
+        </ul>
+      </nav>
+      <div class="header-actions">
+        <input id="search" type="text" placeholder="Search…" aria-label="Search">
+        <button class="btn retro-btn" id="themeToggle">Dark</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="content">
+      <section class="hero">
+        <div class="hero-text">
+          <h1>Sudoku</h1>
+          <p>Fill the grid so every row, column, and 3×3 box contains 1–9. Click a cell, then pick a number. Press R to reset.</p>
+          <div class="hero-actions">
+            <a class="btn retro-btn" href="#" id="startSudoku">Start</a>
+            <a class="btn ghost-btn" href="../pages/math.html">Back to Math</a>
+          </div>
+        </div>
+      </section>
+
+      <section class="game-wrap">
+        <div class="board">
+          <div class="grid" id="grid"></div>
+        </div>
+        <aside class="panel">
+          <h3>Controls</h3>
+          <div>Click a cell to select</div>
+          <div>Click number buttons or press 1–9</div>
+          <div>R — reset puzzle</div>
+          <div class="numbers">
+            <button class="num-btn" data-n="1">1</button>
+            <button class="num-btn" data-n="2">2</button>
+            <button class="num-btn" data-n="3">3</button>
+            <button class="num-btn" data-n="4">4</button>
+            <button class="num-btn" data-n="5">5</button>
+            <button class="num-btn" data-n="6">6</button>
+            <button class="num-btn" data-n="7">7</button>
+            <button class="num-btn" data-n="8">8</button>
+            <button class="num-btn" data-n="9">9</button>
+            <button class="num-btn" data-n="0">Clear</button>
+          </div>
+          <a class="back-link" href="../index.html" style="display:inline-block;margin-top:10px;color:var(--yellow);text-decoration:none;">« Back</a>
+        </aside>
+      </section>
+    </section>
+  </main>
+
+  <footer class="cmg-footer">
+    <div class="footer-inner">
+      <p class="copyright">© Retro CoolMathGames Clone — Sudoku</p>
+    </div>
+  </footer>
+
+  <script src="../js/main.js"></script>
+  <script src="../js/games/sudoku.js"></script>
+</body>
+</html>
