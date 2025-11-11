@@ -69,4 +69,25 @@
       localStorage.setItem('retroTheme', 'light');
     }
   });
+
+  // Ruffle (Flash) polyfill loader
+  // Loads the Ruffle player so any <object>/<embed> or <ruffle-player> can run SWF files.
+  (function loadRuffle() {
+    const existing = document.querySelector('script[data-ruffle]');
+    if (existing) return;
+    const s = document.createElement('script');
+    s.src = 'https://unpkg.com/@ruffle-rs/ruffle';
+    s.async = true;
+    s.dataset.ruffle = 'true';
+    s.onload = () => {
+      // Optionally, set some defaults
+      try {
+        window.RufflePlayer = window.RufflePlayer || {};
+        const ruffle = window.RufflePlayer.newest();
+        // You can set global config here if needed:
+        // ruffle.config = { warnOnUnsupportedContent: true };
+      } catch {}
+    };
+    document.head.appendChild(s);
+  })();
 })();

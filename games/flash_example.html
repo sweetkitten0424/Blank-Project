@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Flash Example — CoolMathGames Clone</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link href="../css/styles.css" rel="stylesheet">
+  <style>
+    .game-wrap { background: var(--bg-2); border: 1px solid var(--border); border-radius: 14px; padding: 16px; display: grid; grid-template-columns: 1fr 280px; gap: 16px; }
+    .player-wrap { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px; display: grid; place-items: center; }
+    ruffle-player, .ruffle-player {
+      width: 800px; height: 600px;
+      max-width: 100%;
+      background: #06101a;
+      border: 1px solid #0d2236;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .panel { background: var(--bg-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px; height: max-content; }
+    @media (max-width: 860px) { .game-wrap { grid-template-columns: 1fr; } ruffle-player { width: 100%; height: 420px; } }
+    .note { color: var(--muted); font-size: 14px; }
+  </style>
+</head>
+<body>
+  <header class="cmg-header">
+    <div class="top-bar">
+      <div class="bar-seg seg-green"></div>
+      <div class="bar-seg seg-yellow"></div>
+      <div class="bar-seg seg-pink"></div>
+      <div class="bar-seg seg-cyan"></div>
+    </div>
+    <div class="header-inner">
+      <a href="../index.html" class="logo">CoolMath<span>Games</span></a>
+      <nav class="main-nav">
+        <button class="nav-toggle" aria-label="Toggle menu">☰</button>
+        <ul class="nav-links">
+          <li><a href="../index.html">Games</a></li>
+          <li><a href="../pages/flash.html" class="active">Flash</a></li>
+          <li><a href="../pages/math.html">Math</a></li>
+          <li><a href="../pages/logic.html">Logic</a></li>
+          <li><a href="../pages/skill.html">Skill</a></li>
+          <li><a href="../pages/new.html">New</a></li>
+        </ul>
+      </nav>
+      <div class="header-actions">
+        <input id="search" type="text" placeholder="Search…" aria-label="Search">
+        <button class="btn retro-btn" id="themeToggle">Dark</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="content">
+      <section class="hero">
+        <div class="hero-text">
+          <h1>Flash Example (Ruffle)</h1>
+          <p>Drop a SWF at <code>assets/flash/example.swf</code> and it will load below with the Ruffle emulator.</p>
+          <div class="hero-actions">
+            <a class="btn ghost-btn" href="../pages/flash.html">Back to Flash</a>
+          </div>
+        </div>
+      </section>
+
+      <section class="game-wrap">
+        <div class="player-wrap">
+          <!-- Using the custom element approach -->
+          <ruffle-player id="rufflePlayer" src="../assets/flash/example.swf"></ruffle-player>
+        </div>
+        <aside class="panel">
+          <h3>Tips</h3>
+          <p class="note">Controls map to the original Flash game. If the SWF uses keyboard/mouse, Ruffle will forward inputs automatically.</p>
+          <p class="note">If you don’t see the game, ensure the SWF exists at <code>assets/flash/example.swf</code> and your server serves it with a valid MIME type.</p>
+          <h3>Alternate Embed</h3>
+          <p class="note">You can also use classic <code>&lt;object&gt;</code>/<code>&lt;embed&gt;</code> tags; the Ruffle polyfill will convert them at runtime:</p>
+          <pre class="note"><code>&lt;object data="../assets/flash/example.swf" width="800" height="600"&gt;&lt;/object&gt;</code></pre>
+          <a class="back-link" href="../index.html" style="display:inline-block;margin-top:10px;color:var(--yellow);text-decoration:none;">« Back</a>
+        </aside>
+      </section>
+    </section>
+  </main>
+
+  <footer class="cmg-footer">
+    <div class="footer-inner">
+      <p class="copyright">© Retro CoolMathGames Clone — Flash Example</p>
+    </div>
+  </footer>
+
+  <script src="../js/main.js"></script>
+</body>
+</html>

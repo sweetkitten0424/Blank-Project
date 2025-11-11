@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Flash Games (Ruffle) — Retro CoolMathGames Clone</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link href="../css/styles.css" rel="stylesheet">
+</head>
+<body>
+  <header class="cmg-header">
+    <div class="top-bar">
+      <div class="bar-seg seg-green"></div>
+      <div class="bar-seg seg-yellow"></div>
+      <div class="bar-seg seg-pink"></div>
+      <div class="bar-seg seg-cyan"></div>
+    </div>
+    <div class="header-inner">
+      <a href="../index.html" class="logo">CoolMath<span>Games</span></a>
+      <nav class="main-nav">
+        <button class="nav-toggle" aria-label="Toggle menu">☰</button>
+        <ul class="nav-links">
+          <li><a href="../index.html">Games</a></li>
+          <li><a href="./math.html">Math</a></li>
+          <li><a href="./logic.html">Logic</a></li>
+          <li><a href="./skill.html">Skill</a></li>
+          <li><a href="./new.html">New</a></li>
+          <li><a class="active" href="./flash.html">Flash</a></li>
+        </ul>
+      </nav>
+      <div class="header-actions">
+        <input id="search" type="text" placeholder="Search…" aria-label="Search">
+        <button class="btn retro-btn" id="themeToggle">Dark</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="content">
+      <section class="hero">
+        <div class="hero-text">
+          <h1>Flash Games via Ruffle</h1>
+          <p>Play classic Flash games using the Ruffle emulator. Place SWF files in <code>assets/flash/</code> and link them with <code>&lt;ruffle-player&gt;</code>.</p>
+          <div class="hero-actions">
+            <a class="btn retro-btn" href="../games/flash_example.html">Try Example</a>
+            <a class="btn ghost-btn" href="../index.html">Back to Home</a>
+          </div>
+        </div>
+      </section>
+
+      <section class="grid">
+        <h2 class="section-title">Available Flash Games</h2>
+        <div class="card-grid" id="gameGrid">
+          <article class="game-card" data-title="Flash: Retro Shooter">
+            <a href="../games/flash_example.html" class="thumb">
+              <div class="thumb-inner"><div class="fake-thumb mines-thumb"></div></div>
+            </a>
+            <div class="card-meta">
+              <h3 class="card-title"><a href="../games/flash_example.html">Flash: Retro Shooter</a></h3>
+              <p class="card-sub">Flash • Ruffle • Classic</p>
+            </div>
+          </article>
+          <!-- Add more entries here after placing SWFs into assets/flash/ -->
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <footer class="cmg-footer">
+    <div class="footer-inner">
+      <p class="copyright">© Retro CoolMathGames Clone — Flash (Ruffle)</p>
+    </div>
+  </footer>
+  <script src="../js/main.js"></script>
+</body>
+</html>
