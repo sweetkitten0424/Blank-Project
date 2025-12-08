@@ -281,6 +281,13 @@ button:disabled {
   margin: 0 0 4px;
 }
 
+.receipt-panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
 .receipt-box {
   flex: 1;
   border-radius: 4px;

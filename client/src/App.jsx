@@ -1227,6 +1227,45 @@ function ReceiptDesignerPage({ token, store }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
+  const [previewType, setPreviewType] = useState('SALE');
+  const [appliedPresetId, setAppliedPresetId] = useState('');
+
+  const presets = [
+    {
+      id: 'simple',
+      name: 'Simple',
+      header: '{{store_name}}\n{{store_address}}\n{{store_phone}}\n',
+      footer:
+        'Thank you!\nTC#: {{tc_number}}\nDate: {{date}}\nCashier: {{cashier_name}}\n',
+      showTaxBreakdown: true
+    },
+    {
+      id: 'walmart-style',
+      name: 'Walmart-style',
+      header:
+        '{{store_name}}\n{{store_address}}\n{{store_phone}}\n------------------------------\n',
+      footer:
+        '------------------------------\nType: {{tx_type}}\nTC#: {{tc_number}}\nDate: {{date}}\nCashier: {{cashier_name}}\nPayment: {{payment_method}}\n',
+      showTaxBreakdown: true
+    },
+    {
+      id: 'minimal',
+      name: 'Minimal',
+      header: '{{store_name}}\n',
+      footer: 'TC#: {{tc_number}}  Total: {{total}}\n',
+      showTaxBreakdown: false
+    }
+  ];
+
+  const applyTemplate = (text, context) => {
+    if (!text) return '';
+    return text.replace(/{{(\w+)}}/g, (_, key) => {
+      if (Object.prototype.hasOwnProperty.call(context, key) && context[key] != null) {
+        return String(context[key]);
+      }
+      return '';
+    });
+  };
 
   useEffect(() => {
     async function loadTemplate() {
@@ -1261,6 +1300,7 @@ function ReceiptDesignerPage({ token, store }) {
         } else {
           setShowTaxBreakdown(true);
         }
+        setAppliedPresetId('');
       } catch (err) {
         setError('Failed to load receipt template');
       } finally {
@@ -1307,10 +1347,55 @@ function ReceiptDesignerPage({ token, store }) {
     }
   };
 
+  const handleApplyPreset = (presetId) => {
+    const preset = presets.find((p) => p.id === presetId);
+    if (!preset) return;
+    setHeader(preset.header);
+    setFooter(preset.footer);
+    setShowTaxBreakdown(preset.showTaxBreakdown);
+    setAppliedPresetId(presetId);
+    setSaved(false);
+  };
+
+  const sampleContext = {
+    store_name: store.name,
+    store_address: '123 Main St',
+    store_phone: '555-123-4567',
+    store_code: store.code,
+    register_code: 'R1',
+    tc_number: '20250101-001-R1-1200-000001',
+    date: '2025-01-01 12:00',
+    cashier_name: 'demo.cashier',
+    tx_type: previewType,
+    payment_method: previewType === 'SALE' ? 'card' : 'cash',
+    subtotal: '10.00',
+    tax_total: '1.00',
+    total: previewType === 'SALE' ? '11.00' : '-11.00'
+  };
+
+  const renderedHeader = applyTemplate(header, sampleContext) || '(no header)';
+  const renderedFooter = applyTemplate(footer, sampleContext) || '(no footer)';
+
   return (
     <main className="pos-main">
       <section className="pos-left">
-        <h2>Receipt Template – {store.name}</h2>
+        <div className="inventory-header">
+          <h2>Receipt Template – {store.name}</h2>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <span className="subtext">Preset:</span>
+            <select
+              value={appliedPresetId}
+              onChange={(e) => handleApplyPreset(e.target.value)}
+            >
+              <option value="">(none)</option>
+              {presets.map((preset) => (
+                <option key={preset.id} value={preset.id}>
+                  {preset.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
         {loading ? (
           <div>Loading template...</div>
         ) : (
@@ -1354,23 +1439,58 @@ function ReceiptDesignerPage({ token, store }) {
 
       <section className="pos-right">
         <div className="receipt-panel">
-          <h2>Preview (text layout)</h2>
+          <div className="receipt-panel-header">
+            <h2>Preview</h2>
+            <div className="subtext">
+              Preview as:{' '}
+              <button
+                type="button"
+                className={previewType === 'SALE' ? 'nav-tab active' : 'nav-tab'}
+                onClick={() => setPreviewType('SALE')}
+              >
+                SALE
+              </button>
+              <button
+                type="button"
+                className={previewType === 'REFUND' ? 'nav-tab active' : 'nav-tab'}
+                onClick={() => setPreviewType('REFUND')}
+              >
+                REFUND
+              </button>
+            </div>
+          </div>
           <div className="receipt-box">
-            <pre>{header || '(no header)'}</pre>
-            <pre>{'{items and totals will appear here}'}</pre>
-            <pre>{footer || '(no footer)'}</pre>
+            <pre>{renderedHeader}</pre>
+            <pre>
+{`1  Example Item        5.00
+1  Another Item        5.00
+------------------------------
+Subtotal: ${sampleContext.subtotal}
+Tax:      ${showTaxBreakdown ? sampleContext.tax_total : '—'}
+Total:    ${sampleContext.total}`}
+            </pre>
+            <pre>{renderedFooter}</pre>
           </div>
           <div className="subtext" style={{ marginTop: 8 }}>
             Available placeholders:
             <ul>
               <li>
-                Store: <code>{'{{store_name}} {{store_address}} {{store_phone}} {{store_code}} {{register_code}}'}</code>
+                Store:{' '}
+                <code>
+                  {'{{store_name}} {{store_address}} {{store_phone}} {{store_code}} {{register_code}}'}
+                </code>
               </li>
               <li>
-                Transaction: <code>{'{{tc_number}} {{date}} {{cashier_name}} {{tx_type}} {{payment_method}}'}</code>
+                Transaction:{' '}
+                <code>
+                  {'{{tc_number}} {{date}} {{cashier_name}} {{tx_type}} {{payment_method}}'}
+                </code>
               </li>
               <li>
-                Totals: <code>{'{{subtotal}} {{tax_total}} {{total}}'}</code>
+                Totals:{' '}
+                <code>
+                  {'{{subtotal}} {{tax_total}} {{total}}'}
+                </code>
               </li>
             </ul>
           </div>
@@ -1931,9 +2051,48 @@ function UsersPage({ token, user }) {
 }
 
 function ReceiptPanel({ transaction, receiptText }) {
+  const [printing, setPrinting] = useState(false);
+  const [printError, setPrintError] = useState('');
+  const [printed, setPrinted] = useState(false);
+
+  const handlePrint = async () => {
+    if (!transaction || !transaction.id) return;
+    setPrinting(true);
+    setPrintError('');
+    setPrinted(false);
+    try {
+      const res = await fetch('/print/transaction', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ transactionId: transaction.id })
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        setPrintError(body.error || 'Failed to send to printer');
+        return;
+      }
+      setPrinted(true);
+    } catch (err) {
+      setPrintError('Failed to send to printer');
+    } finally {
+      setPrinting(false);
+    }
+  };
+
   return (
     <div className="receipt-panel">
-      <h2>Receipt</h2>
+      <div className="receipt-panel-header">
+        <h2>Receipt</h2>
+        <button
+          type="button"
+          onClick={handlePrint}
+          disabled={printing}
+        >
+          {printing ? 'Printing...' : 'Print'}
+        </button>
+      </div>
       <div className="receipt-box">
         <pre>{receiptText}</pre>
         {transaction.tc_number && (
@@ -1947,6 +2106,10 @@ function ReceiptPanel({ transaction, receiptText }) {
           </div>
         )}
       </div>
+      {printError && <div className="error">{printError}</div>}
+      {printed && !printError && (
+        <div className="subtext">Sent to local print agent.</div>
+      )}
     </div>
   );
 }
