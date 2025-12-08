@@ -14,6 +14,8 @@ This is a functional POS + Inventory system with:
 - **User accounts + roles** (`admin`, `manager`, `cashier`)
 - **Returns / refunds by TC#**
 - **Inventory management UI** (create/edit products, adjust quantities)
+- **User management UI** (admin-only)
+- **Reporting** (sales by day and by cashier, per store, date range)
 
 ## Structure
 

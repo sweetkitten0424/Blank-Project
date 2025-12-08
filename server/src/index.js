@@ -1,5 +1,6 @@
 const express = require('express');
 const cors = require('cors');
+const bcrypt = require('bcryptjs');
 const { db, initDb } = require('./db');
 const { generateTC } = require('./tcGenerator');
 const { renderTextReceipt } = require('./receiptRenderer');
@@ -34,6 +35,201 @@ app.post('/api/auth/login', handleLogin);
 
 // All endpoints below this line require authentication
 app.use(authMiddleware);
+
+// User management (admin only)
+app.get('/api/users', requireRole('admin'), (req, res) => {
+  const rows = db
+    .prepare(
+      `
+      SELECT
+        u.id,
+        u.username,
+        u.role,
+        u.store_id,
+        s.code AS store_code,
+        s.name AS store_name
+      FROM users u
+      LEFT JOIN stores s ON s.id = u.store_id
+      ORDER BY u.username
+    `
+    )
+    .all();
+
+  res.json(rows);
+});
+
+app.post('/api/users', requireRole('admin'), (req, res) => {
+  const { username, password, role, storeId } = req.body || {};
+
+  if (!username || !password || !role) {
+    return res
+      .status(400)
+      .json({ error: 'username, password and role are required' });
+  }
+
+  const allowedRoles = ['admin', 'manager', 'cashier'];
+  if (!allowedRoles.includes(role)) {
+    return res.status(400).json({ error: 'Invalid role' });
+  }
+
+  let storeIdValue = null;
+  if (storeId !== undefined && storeId !== null && storeId !== '') {
+    const numericStoreId = Number(storeId);
+    if (!numericStoreId) {
+      return res.status(400).json({ error: 'Invalid storeId' });
+    }
+    const store = getStoreById(numericStoreId);
+    if (!store) {
+      return res.status(400).json({ error: 'Invalid storeId' });
+    }
+    storeIdValue = numericStoreId;
+  }
+
+  const passwordHash = bcrypt.hashSync(password, 10);
+
+  try {
+    const info = db
+      .prepare(
+        'INSERT INTO users (username, password_hash, role, store_id) VALUES (?, ?, ?, ?)'
+      )
+      .run(username.trim(), passwordHash, role, storeIdValue);
+
+    const created = db
+      .prepare(
+        `
+        SELECT
+          u.id,
+          u.username,
+          u.role,
+          u.store_id,
+          s.code AS store_code,
+          s.name AS store_name
+        FROM users u
+        LEFT JOIN stores s ON s.id = u.store_id
+        WHERE u.id = ?
+      `
+      )
+      .get(info.lastInsertRowid);
+
+    res.status(201).json(created);
+  } catch (err) {
+    if (String(err.message || '').includes('UNIQUE constraint failed: users.username')) {
+      return res.status(400).json({ error: 'Username already exists' });
+    }
+    return res.status(500).json({ error: 'Failed to create user' });
+  }
+});
+
+app.put('/api/users/:id', requireRole('admin'), (req, res) => {
+  const id = Number(req.params.id);
+  if (!id) {
+    return res.status(400).json({ error: 'Invalid user id' });
+  }
+
+  const existing = db
+    .prepare('SELECT * FROM users WHERE id = ?')
+    .get(id);
+
+  if (!existing) {
+    return res.status(404).json({ error: 'User not found' });
+  }
+
+  const { username, password, role, storeId } = req.body || {};
+
+  const allowedRoles = ['admin', 'manager', 'cashier'];
+  const newRole = role != null ? role : existing.role;
+  if (!allowedRoles.includes(newRole)) {
+    return res.status(400).json({ error: 'Invalid role' });
+  }
+
+  let storeIdValue =
+    existing.store_id !== null && existing.store_id !== undefined
+      ? existing.store_id
+      : null;
+  if (storeId !== undefined) {
+    if (storeId === null || storeId === '') {
+      storeIdValue = null;
+    } else {
+      const numericStoreId = Number(storeId);
+      if (!numericStoreId) {
+        return res.status(400).json({ error: 'Invalid storeId' });
+      }
+      const store = getStoreById(numericStoreId);
+      if (!store) {
+        return res.status(400).json({ error: 'Invalid storeId' });
+      }
+      storeIdValue = numericStoreId;
+    }
+  }
+
+  const newUsername =
+    username != null && username.trim()
+      ? username.trim()
+      : existing.username;
+
+  let passwordHash = existing.password_hash;
+  if (password != null && password !== '') {
+    passwordHash = bcrypt.hashSync(password, 10);
+  }
+
+  try {
+    db.prepare(
+      `
+      UPDATE users
+      SET username = ?, password_hash = ?, role = ?, store_id = ?
+      WHERE id = ?
+    `
+    ).run(newUsername, passwordHash, newRole, storeIdValue, id);
+
+    const updated = db
+      .prepare(
+        `
+        SELECT
+          u.id,
+          u.username,
+          u.role,
+          u.store_id,
+          s.code AS store_code,
+          s.name AS store_name
+        FROM users u
+        LEFT JOIN stores s ON s.id = u.store_id
+        WHERE u.id = ?
+      `
+      )
+      .get(id);
+
+    res.json(updated);
+  } catch (err) {
+    if (String(err.message || '').includes('UNIQUE constraint failed: users.username')) {
+      return res.status(400).json({ error: 'Username already exists' });
+    }
+    return res.status(500).json({ error: 'Failed to update user' });
+  }
+});
+
+app.delete('/api/users/:id', requireRole('admin'), (req, res) => {
+  const id = Number(req.params.id);
+  if (!id) {
+    return res.status(400).json({ error: 'Invalid user id' });
+  }
+
+  if (id === req.user.id) {
+    return res
+      .status(400)
+      .json({ error: 'You cannot delete your own user account' });
+  }
+
+  const existing = db
+    .prepare('SELECT * FROM users WHERE id = ?')
+    .get(id);
+
+  if (!existing) {
+    return res.status(404).json({ error: 'User not found' });
+  }
+
+  db.prepare('DELETE FROM users WHERE id = ?').run(id);
+  res.status(204).end();
+});
 
 // Stores
 app.get('/api/stores', (req, res) => {
@@ -586,7 +782,9 @@ app.post('/api/transactions/:id/refund', (req, res) => {
 
   const { items } = req.body || {};
   if (!Array.isArray(items) || items.length === 0) {
-    return res.status(400).json({ error: 'items is required and must be non-empty' });
+    return res
+      .status(400)
+      .json({ error: 'items is required and must be non-empty' });
   }
 
   const original = db
@@ -609,7 +807,9 @@ app.post('/api/transactions/:id/refund', (req, res) => {
   }
 
   if (original.type && original.type !== 'SALE') {
-    return res.status(400).json({ error: 'Only SALE transactions can be refunded' });
+    return res
+      .status(400)
+      .json({ error: 'Only SALE transactions can be refunded' });
   }
 
   const originalItems = db
@@ -627,7 +827,9 @@ app.post('/api/transactions/:id/refund', (req, res) => {
     .all(originalId);
 
   if (originalItems.length === 0) {
-    return res.status(400).json({ error: 'Original transaction has no items' });
+    return res
+      .status(400)
+      .json({ error: 'Original transaction has no items' });
   }
 
   const originalById = new Map();
@@ -643,12 +845,16 @@ app.post('/api/transactions/:id/refund', (req, res) => {
     const tiId = Number(item.transactionItemId);
     const qty = Number(item.quantity);
     if (!tiId || !qty || qty <= 0) {
-      return res.status(400).json({ error: 'Invalid item entry in items array' });
+      return res
+        .status(400)
+        .json({ error: 'Invalid item entry in items array' });
     }
 
     const originalItem = originalById.get(tiId);
     if (!originalItem) {
-      return res.status(400).json({ error: `Invalid transactionItemId: ${tiId}` });
+      return res
+        .status(400)
+        .json({ error: `Invalid transactionItemId: ${tiId}` });
     }
 
     if (qty > originalItem.quantity) {
@@ -752,7 +958,11 @@ app.post('/api/transactions/:id/refund', (req, res) => {
         negativeTax
       );
 
-      updateInventory.run(line.quantity, original.store_id, line.originalItem.product_id);
+      updateInventory.run(
+        line.quantity,
+        original.store_id,
+        line.originalItem.product_id
+      );
     }
 
     const receiptText = renderTextReceipt(refundId);
@@ -789,6 +999,101 @@ app.post('/api/transactions/:id/refund', (req, res) => {
   } catch (err) {
     res.status(500).json({ error: 'Failed to create refund transaction' });
   }
+});
+
+// Reports - sales summary (manager/admin)
+app.get('/api/reports/sales-summary', requireRole('manager'), (req, res) => {
+  let { from, to, storeId } = req.query;
+
+  const today = new Date();
+  const todayStr = today.toISOString().slice(0, 10);
+
+  if (!to) {
+    to = todayStr;
+  }
+  if (!from) {
+    const d = new Date(today);
+    d.setDate(d.getDate() - 6);
+    from = d.toISOString().slice(0, 10);
+  }
+
+  const params = [from, to];
+  let storeClause = '';
+
+  if (storeId) {
+    const numericStoreId = Number(storeId);
+    if (!numericStoreId) {
+      return res.status(400).json({ error: 'Invalid storeId' });
+    }
+    storeClause = ' AND t.store_id = ?';
+    params.push(numericStoreId);
+  } else if (req.user.role !== 'admin' && req.user.storeId) {
+    storeClause = ' AND t.store_id = ?';
+    params.push(Number(req.user.storeId));
+  }
+
+  const summaryRow = db
+    .prepare(
+      `
+      SELECT
+        SUM(CASE WHEN t.type = 'SALE' THEN t.total ELSE 0 END) AS sales_total,
+        SUM(CASE WHEN t.type = 'REFUND' THEN t.total ELSE 0 END) AS refunds_total,
+        SUM(t.total) AS net_total,
+        COUNT(*) AS tx_count
+      FROM transactions t
+      WHERE date(t.created_at) BETWEEN ? AND ?${storeClause}
+    `
+    )
+    .get(...params) || {};
+
+  const byDay = db
+    .prepare(
+      `
+      SELECT
+        date(t.created_at) AS day,
+        SUM(CASE WHEN t.type = 'SALE' THEN t.total ELSE 0 END) AS sales_total,
+        SUM(CASE WHEN t.type = 'REFUND' THEN t.total ELSE 0 END) AS refunds_total,
+        SUM(t.total) AS net_total,
+        COUNT(*) AS tx_count
+      FROM transactions t
+      WHERE date(t.created_at) BETWEEN ? AND ?${storeClause}
+      GROUP BY day
+      ORDER BY day
+    `
+    )
+    .all(...params);
+
+  const byCashier = db
+    .prepare(
+      `
+      SELECT
+        COALESCE(u.username, t.cashier_name, 'Unknown') AS cashier_name,
+        SUM(CASE WHEN t.type = 'SALE' THEN t.total ELSE 0 END) AS sales_total,
+        SUM(CASE WHEN t.type = 'REFUND' THEN t.total ELSE 0 END) AS refunds_total,
+        SUM(t.total) AS net_total,
+        COUNT(*) AS tx_count
+      FROM transactions t
+      LEFT JOIN users u ON u.id = t.cashier_id
+      WHERE date(t.created_at) BETWEEN ? AND ?${storeClause}
+      GROUP BY cashier_name
+      ORDER BY cashier_name
+    `
+    )
+    .all(...params);
+
+  const summary = {
+    sales_total: summaryRow.sales_total || 0,
+    refunds_total: summaryRow.refunds_total || 0,
+    net_total: summaryRow.net_total || 0,
+    tx_count: summaryRow.tx_count || 0
+  };
+
+  res.json({
+    range: { from, to, storeId: storeId || null },
+    summary,
+    byDay,
+    byCashier
+  });
 });
 
 // Get receipt text for a transaction

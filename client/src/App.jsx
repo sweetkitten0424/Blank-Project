@@ -252,10 +252,12 @@ function StoreAndRegisterSelector({ token, user, onSelected, onLogout }) {
 }
 
 function POSShell({ token, user, store, register, onChangeStore, onLogout }) {
-  const [mode, setMode] = useState('sale'); // 'sale' | 'return' | 'inventory'
+  const [mode, setMode] = useState('sale'); // 'sale' | 'return' | 'inventory' | 'reports' | 'users'
   const [lastTx, setLastTx] = useState(null); // { transaction, receiptText }
 
   const canManageInventory = user.role === 'manager' || user.role === 'admin';
+  const canViewReports = user.role === 'manager' || user.role === 'admin';
+  const canManageUsers = user.role === 'admin';
 
   return (
     <div className="app-container pos-layout">
@@ -304,6 +306,24 @@ function POSShell({ token, user, store, register, onChangeStore, onLogout }) {
             Inventory
           </button>
         )}
+        {canViewReports && (
+          <button
+            type="button"
+            className={mode === 'reports' ? 'nav-tab active' : 'nav-tab'}
+            onClick={() => setMode('reports')}
+          >
+            Reports
+          </button>
+        )}
+        {canManageUsers && (
+          <button
+            type="button"
+            className={mode === 'users' ? 'nav-tab active' : 'nav-tab'}
+            onClick={() => setMode('users')}
+          >
+            Users
+          </button>
+        )}
       </div>
 
       {mode === 'sale' && (
@@ -327,6 +347,14 @@ function POSShell({ token, user, store, register, onChangeStore, onLogout }) {
 
       {mode === 'inventory' && canManageInventory && (
         <InventoryPage token={token} store={store} />
+      )}
+
+      {mode === 'reports' && canViewReports && (
+        <ReportsPage token={token} user={user} store={store} />
+      )}
+
+      {mode === 'users' && canManageUsers && (
+        <UsersPage token={token} user={user} />
       )}
     </div>
   );
@@ -1169,6 +1197,494 @@ function InventoryPage({ token, store }) {
             <p className="subtext">
               Select a product from the left to edit details and quantity, or click
               &quot;Add Product&quot; to create a new one.
+            </p>
+          )}
+        </div>
+      </section>
+    </main>
+  );
+}
+
+function ReportsPage({ token, user, store }) {
+  const [from, setFrom] = useState(() => {
+    const today = new Date();
+    const d = new Date(today);
+    d.setDate(d.getDate() - 6);
+    return d.toISOString().slice(0, 10);
+  });
+  const [to, setTo] = useState(() => {
+    const today = new Date();
+    return today.toISOString().slice(0, 10);
+  });
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [report, setReport] = useState(null);
+
+  const formatMoney = (value) => {
+    const num = Number(value) || 0;
+    const sign = num < 0 ? '-' : '';
+    return sign + Math.abs(num).toFixed(2);
+  };
+
+  const loadReport = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const params = new URLSearchParams({
+        from,
+        to,
+        storeId: String(store.id)
+      });
+      const res = await fetch(
+        `${API_BASE}/reports/sales-summary?${params.toString()}`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        }
+      );
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        setError(body.error || 'Failed to load report');
+        setReport(null);
+        return;
+      }
+      const data = await res.json();
+      setReport(data);
+    } catch (err) {
+      setError('Failed to load report');
+      setReport(null);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadReport();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    loadReport();
+  };
+
+  return (
+    <main className="pos-main">
+      <section className="pos-left">
+        <h2>Sales Summary</h2>
+        <form className="form" onSubmit={handleSubmit}>
+          <label>
+            From
+            <input
+              type="date"
+              value={from}
+              onChange={(e) => setFrom(e.target.value)}
+            />
+          </label>
+          <label>
+            To
+            <input
+              type="date"
+              value={to}
+              onChange={(e) => setTo(e.target.value)}
+            />
+          </label>
+          <button type="submit" className="primary" disabled={loading}>
+            {loading ? 'Loading...' : 'Update'}
+          </button>
+        </form>
+        {error && <div className="error">{error}</div>}
+        {report && (
+          <div className="cart">
+            <h2>Summary ({report.range.from} → {report.range.to})</h2>
+            <div className="totals-row">
+              <span>Gross sales</span>
+              <span>{formatMoney(report.summary.sales_total)}</span>
+            </div>
+            <div className="totals-row">
+              <span>Refunds</span>
+              <span>{formatMoney(report.summary.refunds_total)}</span>
+            </div>
+            <div className="totals-row total">
+              <span>Net total</span>
+              <span>{formatMoney(report.summary.net_total)}</span>
+            </div>
+            <div className="subtext">
+              Transactions: {report.summary.tx_count || 0}
+            </div>
+          </div>
+        )}
+      </section>
+
+      <section className="pos-right">
+        {report ? (
+          <>
+            <div className="cart">
+              <h2>By Day</h2>
+              {report.byDay && report.byDay.length > 0 ? (
+                <table className="cart-table">
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Gross</th>
+                      <th>Refunds</th>
+                      <th>Net</th>
+                      <th>Tx</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {report.byDay.map((row) => (
+                      <tr key={row.day}>
+                        <td>{row.day}</td>
+                        <td>{formatMoney(row.sales_total)}</td>
+                        <td>{formatMoney(row.refunds_total)}</td>
+                        <td>{formatMoney(row.net_total)}</td>
+                        <td>{row.tx_count}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : (
+                <div className="empty">No transactions in this period.</div>
+              )}
+            </div>
+
+            <div className="cart">
+              <h2>By Cashier</h2>
+              {report.byCashier && report.byCashier.length > 0 ? (
+                <table className="cart-table">
+                  <thead>
+                    <tr>
+                      <th>Cashier</th>
+                      <th>Gross</th>
+                      <th>Refunds</th>
+                      <th>Net</th>
+                      <th>Tx</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {report.byCashier.map((row) => (
+                      <tr key={row.cashier_name}>
+                        <td>{row.cashier_name}</td>
+                        <td>{formatMoney(row.sales_total)}</td>
+                        <td>{formatMoney(row.refunds_total)}</td>
+                        <td>{formatMoney(row.net_total)}</td>
+                        <td>{row.tx_count}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : (
+                <div className="empty">No transactions in this period.</div>
+              )}
+            </div>
+          </>
+        ) : (
+          <div className="empty">
+            No data yet. Select a date range and click Update.
+          </div>
+        )}
+      </section>
+    </main>
+  );
+}
+
+function UsersPage({ token, user }) {
+  const [users, setUsers] = useState([]);
+  const [stores, setStores] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [editUser, setEditUser] = useState(null);
+  const [creating, setCreating] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState({
+    username: '',
+    password: '',
+    role: 'cashier',
+    storeId: ''
+  });
+
+  const loadStores = async () => {
+    try {
+      const res = await fetch(`${API_BASE}/stores`, {
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      });
+      const data = await res.json();
+      setStores(data);
+    } catch (err) {
+      setError('Failed to load stores');
+    }
+  };
+
+  const loadUsers = async () => {
+    try {
+      const res = await fetch(`${API_BASE}/users`, {
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        setError(body.error || 'Failed to load users');
+        return;
+      }
+      const data = await res.json();
+      setUsers(data);
+    } catch (err) {
+      setError('Failed to load users');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadStores();
+    loadUsers();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const startCreate = () => {
+    setCreating(true);
+    setEditUser(null);
+    setForm({
+      username: '',
+      password: '',
+      role: 'cashier',
+      storeId: ''
+    });
+  };
+
+  const startEdit = (u) => {
+    setCreating(false);
+    setEditUser(u);
+    setForm({
+      username: u.username || '',
+      password: '',
+      role: u.role || 'cashier',
+      storeId: u.store_id ? String(u.store_id) : ''
+    });
+  };
+
+  const handleFormChange = (field, value) => {
+    setForm((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const handleSave = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    setError('');
+
+    const payload = {
+      username: form.username.trim(),
+      role: form.role,
+      storeId: form.storeId ? Number(form.storeId) : null
+    };
+    if (form.password) {
+      payload.password = form.password;
+    }
+
+    if (!payload.username) {
+      setError('Username is required');
+      setSaving(false);
+      return;
+    }
+    if (creating && !form.password) {
+      setError('Password is required for new users');
+      setSaving(false);
+      return;
+    }
+
+    try {
+      let res;
+      if (creating) {
+        res = await fetch(`${API_BASE}/users`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify(payload)
+        });
+      } else if (editUser) {
+        res = await fetch(`${API_BASE}/users/${editUser.id}`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify(payload)
+        });
+      }
+
+      if (res && !res.ok) {
+        const body = await res.json().catch(() => ({}));
+        setError(body.error || 'Failed to save user');
+        return;
+      }
+
+      await loadUsers();
+      setCreating(false);
+      setEditUser(null);
+      setForm({
+        username: '',
+        password: '',
+        role: 'cashier',
+        storeId: ''
+      });
+    } catch (err) {
+      setError('Failed to save user');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async (u) => {
+    if (!window.confirm(`Delete user "${u.username}"?`)) {
+      return;
+    }
+    setError('');
+    try {
+      const res = await fetch(`${API_BASE}/users/${u.id}`, {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      });
+      if (!res.ok && res.status !== 204) {
+        const body = await res.json().catch(() => ({}));
+        setError(body.error || 'Failed to delete user');
+        return;
+      }
+      await loadUsers();
+    } catch (err) {
+      setError('Failed to delete user');
+    }
+  };
+
+  const storeLabel = (u) => {
+    if (!u.store_id) return 'All stores';
+    const store = stores.find((s) => s.id === u.store_id);
+    if (!store) return `Store #${u.store_id}`;
+    return `${store.code} - ${store.name}`;
+  };
+
+  return (
+    <main className="pos-main">
+      <section className="pos-left">
+        <div className="inventory-header">
+          <h2>Users</h2>
+          <button type="button" onClick={startCreate}>
+            + Add User
+          </button>
+        </div>
+        {loading ? (
+          <div>Loading users...</div>
+        ) : users.length === 0 ? (
+          <div className="empty">No users found.</div>
+        ) : (
+          <table className="cart-table">
+            <thead>
+              <tr>
+                <th>Username</th>
+                <th>Role</th>
+                <th>Store</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {users.map((u) => (
+                <tr key={u.id}>
+                  <td>{u.username}</td>
+                  <td>{u.role}</td>
+                  <td>{storeLabel(u)}</td>
+                  <td>
+                    <button
+                      type="button"
+                      className="link-button"
+                      onClick={() => startEdit(u)}
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      className="link-button"
+                      disabled={u.id === user.id}
+                      onClick={() => handleDelete(u)}
+                    >
+                      Delete
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        {error && <div className="error">{error}</div>}
+      </section>
+
+      <section className="pos-right">
+        <div className="totals-panel">
+          <h2>{creating ? 'Add User' : editUser ? 'Edit User' : 'Details'}</h2>
+          {(creating || editUser) && (
+            <form className="form" onSubmit={handleSave}>
+              <label>
+                Username
+                <input
+                  type="text"
+                  value={form.username}
+                  onChange={(e) =>
+                    handleFormChange('username', e.target.value)
+                  }
+                  required
+                />
+              </label>
+              <label>
+                Password {editUser && <span className="subtext">(leave blank to keep)</span>}
+                <input
+                  type="password"
+                  value={form.password}
+                  onChange={(e) =>
+                    handleFormChange('password', e.target.value)
+                  }
+                />
+              </label>
+              <label>
+                Role
+                <select
+                  value={form.role}
+                  onChange={(e) => handleFormChange('role', e.target.value)}
+                >
+                  <option value="cashier">cashier</option>
+                  <option value="manager">manager</option>
+                  <option value="admin">admin</option>
+                </select>
+              </label>
+              <label>
+                Store
+                <select
+                  value={form.storeId}
+                  onChange={(e) => handleFormChange('storeId', e.target.value)}
+                >
+                  <option value="">All stores</option>
+                  {stores.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.code} - {s.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button type="submit" className="primary" disabled={saving}>
+                {saving ? 'Saving...' : 'Save'}
+              </button>
+            </form>
+          )}
+          {!creating && !editUser && (
+            <p className="subtext">
+              Select a user from the left to edit them, or click &quot;Add
+              User&quot; to create a new one.
             </p>
           )}
         </div>
