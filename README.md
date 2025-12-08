@@ -15,7 +15,9 @@ This is a functional POS + Inventory system with:
 - **Returns / refunds by TC#**
 - **Inventory management UI** (create/edit products, adjust quantities)
 - **User management UI** (admin-only)
-- **Reporting** (sales by day and by cashier, per store, date range)
+- **Reporting** (sales by day, cashier, product, and category, per store, date range)
+- **Receipt designer UI** (manager/admin)
+- Optional **local print agent** service for talking to real receipt printers
 
 ## Structure
 

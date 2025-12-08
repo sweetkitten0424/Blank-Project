@@ -1081,6 +1081,45 @@ app.get('/api/reports/sales-summary', requireRole('manager'), (req, res) => {
     )
     .all(...params);
 
+  const byProduct = db
+    .prepare(
+      `
+      SELECT
+        p.id AS product_id,
+        p.name AS product_name,
+        p.sku,
+        p.barcode,
+        SUM(ti.quantity) AS net_qty,
+        SUM(ti.line_total) AS net_sales,
+        SUM(ti.tax_amount) AS net_tax
+      FROM transactions t
+      JOIN transaction_items ti ON ti.transaction_id = t.id
+      JOIN products p ON p.id = ti.product_id
+      WHERE date(t.created_at) BETWEEN ? AND ?${storeClause}
+      GROUP BY p.id, p.name, p.sku, p.barcode
+      ORDER BY net_sales DESC
+    `
+    )
+    .all(...params);
+
+  const byCategory = db
+    .prepare(
+      `
+      SELECT
+        COALESCE(p.category, 'Uncategorized') AS category,
+        SUM(ti.quantity) AS net_qty,
+        SUM(ti.line_total) AS net_sales,
+        SUM(ti.tax_amount) AS net_tax
+      FROM transactions t
+      JOIN transaction_items ti ON ti.transaction_id = t.id
+      JOIN products p ON p.id = ti.product_id
+      WHERE date(t.created_at) BETWEEN ? AND ?${storeClause}
+      GROUP BY category
+      ORDER BY net_sales DESC
+    `
+    )
+    .all(...params);
+
   const summary = {
     sales_total: summaryRow.sales_total || 0,
     refunds_total: summaryRow.refunds_total || 0,
@@ -1092,7 +1131,9 @@ app.get('/api/reports/sales-summary', requireRole('manager'), (req, res) => {
     range: { from, to, storeId: storeId || null },
     summary,
     byDay,
-    byCashier
+    byCashier,
+    byProduct,
+    byCategory
   });
 });
 

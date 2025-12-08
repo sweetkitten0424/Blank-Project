@@ -252,10 +252,11 @@ function StoreAndRegisterSelector({ token, user, onSelected, onLogout }) {
 }
 
 function POSShell({ token, user, store, register, onChangeStore, onLogout }) {
-  const [mode, setMode] = useState('sale'); // 'sale' | 'return' | 'inventory' | 'reports' | 'users'
+  const [mode, setMode] = useState('sale'); // 'sale' | 'return' | 'inventory' | 'receipts' | 'reports' | 'users'
   const [lastTx, setLastTx] = useState(null); // { transaction, receiptText }
 
   const canManageInventory = user.role === 'manager' || user.role === 'admin';
+  const canEditReceipts = user.role === 'manager' || user.role === 'admin';
   const canViewReports = user.role === 'manager' || user.role === 'admin';
   const canManageUsers = user.role === 'admin';
 
@@ -306,6 +307,15 @@ function POSShell({ token, user, store, register, onChangeStore, onLogout }) {
             Inventory
           </button>
         )}
+        {canEditReceipts && (
+          <button
+            type="button"
+            className={mode === 'receipts' ? 'nav-tab active' : 'nav-tab'}
+            onClick={() => setMode('receipts')}
+          >
+            Receipts
+          </button>
+        )}
         {canViewReports && (
           <button
             type="button"
@@ -347,6 +357,10 @@ function POSShell({ token, user, store, register, onChangeStore, onLogout }) {
 
       {mode === 'inventory' && canManageInventory && (
         <InventoryPage token={token} store={store} />
+      )}
+
+      {mode === 'receipts' && canEditReceipts && (
+        <ReceiptDesignerPage token={token} store={store} />
       )}
 
       {mode === 'reports' && canViewReports && (
@@ -1205,6 +1219,167 @@ function InventoryPage({ token, store }) {
   );
 }
 
+function ReceiptDesignerPage({ token, store }) {
+  const [header, setHeader] = useState('');
+  const [footer, setFooter] = useState('');
+  const [showTaxBreakdown, setShowTaxBreakdown] = useState(true);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    async function loadTemplate() {
+      setLoading(true);
+      setError('');
+      try {
+        const res = await fetch(
+          `${API_BASE}/stores/${store.id}/receipt-template`,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`
+            }
+          }
+        );
+        const data = await res.json();
+        setHeader(data.header || '');
+        setFooter(data.footer || '');
+        if (data.options) {
+          try {
+            const opts =
+              typeof data.options === 'string'
+                ? JSON.parse(data.options)
+                : data.options;
+            setShowTaxBreakdown(
+              opts.show_tax_breakdown !== undefined
+                ? !!opts.show_tax_breakdown
+                : true
+            );
+          } catch {
+            setShowTaxBreakdown(true);
+          }
+        } else {
+          setShowTaxBreakdown(true);
+        }
+      } catch (err) {
+        setError('Failed to load receipt template');
+      } finally {
+        setLoading(false);
+      }
+    }
+    loadTemplate();
+  }, [store.id, token]);
+
+  const handleSave = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    setError('');
+    setSaved(false);
+    try {
+      const payload = {
+        header,
+        footer,
+        options: {
+          show_tax_breakdown: showTaxBreakdown
+        }
+      };
+      const res = await fetch(
+        `${API_BASE}/stores/${store.id}/receipt-template`,
+        {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify(payload)
+        }
+      );
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        setError(body.error || 'Failed to save template');
+        return;
+      }
+      setSaved(true);
+    } catch (err) {
+      setError('Failed to save template');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <main className="pos-main">
+      <section className="pos-left">
+        <h2>Receipt Template – {store.name}</h2>
+        {loading ? (
+          <div>Loading template...</div>
+        ) : (
+          <form className="form" onSubmit={handleSave}>
+            <label>
+              Header template
+              <textarea
+                value={header}
+                onChange={(e) => setHeader(e.target.value)}
+                rows={6}
+                style={{ width: '100%', fontFamily: 'monospace', fontSize: 12 }}
+              />
+            </label>
+            <label>
+              Footer template
+              <textarea
+                value={footer}
+                onChange={(e) => setFooter(e.target.value)}
+                rows={6}
+                style={{ width: '100%', fontFamily: 'monospace', fontSize: 12 }}
+              />
+            </label>
+            <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <input
+                type="checkbox"
+                checked={showTaxBreakdown}
+                onChange={(e) => setShowTaxBreakdown(e.target.checked)}
+              />
+              Show tax breakdown line on receipt
+            </label>
+            {error && <div className="error">{error}</div>}
+            {saved && !error && (
+              <div className="subtext">Template saved successfully.</div>
+            )}
+            <button type="submit" className="primary" disabled={saving}>
+              {saving ? 'Saving...' : 'Save Template'}
+            </button>
+          </form>
+        )}
+      </section>
+
+      <section className="pos-right">
+        <div className="receipt-panel">
+          <h2>Preview (text layout)</h2>
+          <div className="receipt-box">
+            <pre>{header || '(no header)'}</pre>
+            <pre>{'{items and totals will appear here}'}</pre>
+            <pre>{footer || '(no footer)'}</pre>
+          </div>
+          <div className="subtext" style={{ marginTop: 8 }}>
+            Available placeholders:
+            <ul>
+              <li>
+                Store: <code>{'{{store_name}} {{store_address}} {{store_phone}} {{store_code}} {{register_code}}'}</code>
+              </li>
+              <li>
+                Transaction: <code>{'{{tc_number}} {{date}} {{cashier_name}} {{tx_type}} {{payment_method}}'}</code>
+              </li>
+              <li>
+                Totals: <code>{'{{subtotal}} {{tax_total}} {{total}}'}</code>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </main>
+  );
+}
+
 function ReportsPage({ token, user, store }) {
   const [from, setFrom] = useState(() => {
     const today = new Date();
@@ -1297,7 +1472,9 @@ function ReportsPage({ token, user, store }) {
         {error && <div className="error">{error}</div>}
         {report && (
           <div className="cart">
-            <h2>Summary ({report.range.from} → {report.range.to})</h2>
+            <h2>
+              Summary ({report.range.from} → {report.range.to})
+            </h2>
             <div className="totals-row">
               <span>Gross sales</span>
               <span>{formatMoney(report.summary.sales_total)}</span>
@@ -1377,6 +1554,66 @@ function ReportsPage({ token, user, store }) {
                 </table>
               ) : (
                 <div className="empty">No transactions in this period.</div>
+              )}
+            </div>
+
+            <div className="cart">
+              <h2>By Product</h2>
+              {report.byProduct && report.byProduct.length > 0 ? (
+                <table className="cart-table">
+                  <thead>
+                    <tr>
+                      <th>Product</th>
+                      <th>SKU</th>
+                      <th>Barcode</th>
+                      <th>Net Qty</th>
+                      <th>Net Sales</th>
+                      <th>Net Tax</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {report.byProduct.map((row) => (
+                      <tr key={row.product_id}>
+                        <td>{row.product_name}</td>
+                        <td>{row.sku}</td>
+                        <td>{row.barcode || '—'}</td>
+                        <td>{row.net_qty}</td>
+                        <td>{formatMoney(row.net_sales)}</td>
+                        <td>{formatMoney(row.net_tax)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : (
+                <div className="empty">No product data in this period.</div>
+              )}
+            </div>
+
+            <div className="cart">
+              <h2>By Category</h2>
+              {report.byCategory && report.byCategory.length > 0 ? (
+                <table className="cart-table">
+                  <thead>
+                    <tr>
+                      <th>Category</th>
+                      <th>Net Qty</th>
+                      <th>Net Sales</th>
+                      <th>Net Tax</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {report.byCategory.map((row) => (
+                      <tr key={row.category}>
+                        <td>{row.category}</td>
+                        <td>{row.net_qty}</td>
+                        <td>{formatMoney(row.net_sales)}</td>
+                        <td>{formatMoney(row.net_tax)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : (
+                <div className="empty">No category data in this period.</div>
               )}
             </div>
           </>
