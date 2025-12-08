@@ -3,6 +3,7 @@ const cors = require('cors');
 const { db, initDb } = require('./db');
 const { generateTC } = require('./tcGenerator');
 const { renderTextReceipt } = require('./receiptRenderer');
+const { handleLogin, authMiddleware, requireRole } = require('./auth');
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -23,6 +24,16 @@ function getRegisterById(registerId) {
 function getProductById(productId) {
   return db.prepare('SELECT * FROM products WHERE id = ? AND active = 1').get(productId);
 }
+
+// Public endpoints
+app.get('/api/health', (req, res) => {
+  res.json({ status: 'ok' });
+});
+
+app.post('/api/auth/login', handleLogin);
+
+// All endpoints below this line require authentication
+app.use(authMiddleware);
 
 // Stores
 app.get('/api/stores', (req, res) => {
@@ -75,6 +86,141 @@ app.get('/api/products/barcode/:barcode', (req, res) => {
   res.json(product);
 });
 
+// Create a new product and initial inventory for a store (manager/admin)
+app.post('/api/products', requireRole('manager'), (req, res) => {
+  const {
+    sku,
+    barcode,
+    name,
+    category,
+    price,
+    tax_rate,
+    storeId,
+    quantity
+  } = req.body || {};
+
+  if (!sku || !name || price == null || tax_rate == null || !storeId) {
+    return res.status(400).json({
+      error: 'sku, name, price, tax_rate and storeId are required'
+    });
+  }
+
+  const store = getStoreById(Number(storeId));
+  if (!store) {
+    return res.status(400).json({ error: 'Invalid storeId' });
+  }
+
+  const insertProduct = db.prepare(
+    'INSERT INTO products (sku, barcode, name, category, price, tax_rate, active) VALUES (?, ?, ?, ?, ?, ?, 1)'
+  );
+
+  const insertInventory = db.prepare(
+    `
+    INSERT INTO inventory (store_id, product_id, quantity)
+    VALUES (?, ?, ?)
+    ON CONFLICT (store_id, product_id) DO UPDATE SET quantity = excluded.quantity
+  `
+  );
+
+  try {
+    const productInfo = insertProduct.run(
+      sku,
+      barcode || null,
+      name,
+      category || null,
+      Number(price),
+      Number(tax_rate)
+    );
+    const productId = productInfo.lastInsertRowid;
+    const qty = quantity != null ? Number(quantity) : 0;
+
+    insertInventory.run(Number(storeId), productId, qty);
+
+    const product = db
+      .prepare('SELECT * FROM products WHERE id = ?')
+      .get(productId);
+
+    res.status(201).json(product);
+  } catch (err) {
+    if (String(err.message || '').includes('UNIQUE constraint failed: products.sku')) {
+      return res.status(400).json({ error: 'SKU already exists' });
+    }
+    if (String(err.message || '').includes('UNIQUE constraint failed: products.barcode')) {
+      return res.status(400).json({ error: 'Barcode already exists' });
+    }
+    return res.status(500).json({ error: 'Failed to create product' });
+  }
+});
+
+// Update an existing product (manager/admin)
+app.put('/api/products/:id', requireRole('manager'), (req, res) => {
+  const id = Number(req.params.id);
+  if (!id) {
+    return res.status(400).json({ error: 'Invalid product id' });
+  }
+
+  const existing = db
+    .prepare('SELECT * FROM products WHERE id = ?')
+    .get(id);
+
+  if (!existing) {
+    return res.status(404).json({ error: 'Product not found' });
+  }
+
+  const {
+    sku,
+    barcode,
+    name,
+    category,
+    price,
+    tax_rate,
+    active
+  } = req.body || {};
+
+  const updated = {
+    sku: sku != null ? sku : existing.sku,
+    barcode: barcode != null ? barcode : existing.barcode,
+    name: name != null ? name : existing.name,
+    category: category != null ? category : existing.category,
+    price: price != null ? Number(price) : existing.price,
+    tax_rate: tax_rate != null ? Number(tax_rate) : existing.tax_rate,
+    active: active != null ? (active ? 1 : 0) : existing.active
+  };
+
+  try {
+    db.prepare(
+      `
+      UPDATE products
+      SET sku = ?, barcode = ?, name = ?, category = ?, price = ?, tax_rate = ?, active = ?
+      WHERE id = ?
+    `
+    ).run(
+      updated.sku,
+      updated.barcode,
+      updated.name,
+      updated.category,
+      updated.price,
+      updated.tax_rate,
+      updated.active,
+      id
+    );
+
+    const product = db
+      .prepare('SELECT * FROM products WHERE id = ?')
+      .get(id);
+
+    res.json(product);
+  } catch (err) {
+    if (String(err.message || '').includes('UNIQUE constraint failed: products.sku')) {
+      return res.status(400).json({ error: 'SKU already exists' });
+    }
+    if (String(err.message || '').includes('UNIQUE constraint failed: products.barcode')) {
+      return res.status(400).json({ error: 'Barcode already exists' });
+    }
+    return res.status(500).json({ error: 'Failed to update product' });
+  }
+});
+
 // Inventory overview for a store
 app.get('/api/inventory', (req, res) => {
   const storeId = Number(req.query.storeId);
@@ -93,7 +239,9 @@ app.get('/api/inventory', (req, res) => {
         p.barcode,
         p.name,
         p.category,
-        p.price
+        p.price,
+        p.tax_rate,
+        p.active
       FROM inventory i
       JOIN products p ON p.id = i.product_id
       WHERE i.store_id = ?
@@ -103,6 +251,59 @@ app.get('/api/inventory', (req, res) => {
     .all(storeId);
 
   res.json(rows);
+});
+
+// Set inventory quantity for a product in a store (manager/admin)
+app.post('/api/inventory/set', requireRole('manager'), (req, res) => {
+  const { storeId, productId, quantity } = req.body || {};
+  if (!storeId || !productId || quantity == null) {
+    return res.status(400).json({
+      error: 'storeId, productId and quantity are required'
+    });
+  }
+
+  const store = getStoreById(Number(storeId));
+  if (!store) {
+    return res.status(400).json({ error: 'Invalid storeId' });
+  }
+
+  const product = getProductById(Number(productId));
+  if (!product) {
+    return res.status(400).json({ error: 'Invalid productId' });
+  }
+
+  const setInventory = db.prepare(
+    `
+    INSERT INTO inventory (store_id, product_id, quantity)
+    VALUES (?, ?, ?)
+    ON CONFLICT (store_id, product_id) DO UPDATE SET quantity = excluded.quantity
+  `
+  );
+
+  setInventory.run(Number(storeId), Number(productId), Number(quantity));
+
+  const updated = db
+    .prepare(
+      `
+      SELECT
+        i.store_id,
+        i.product_id,
+        i.quantity,
+        p.sku,
+        p.barcode,
+        p.name,
+        p.category,
+        p.price,
+        p.tax_rate,
+        p.active
+      FROM inventory i
+      JOIN products p ON p.id = i.product_id
+      WHERE i.store_id = ? AND i.product_id = ?
+    `
+    )
+    .get(Number(storeId), Number(productId));
+
+  res.json(updated);
 });
 
 // Get receipt template for a store
@@ -122,7 +323,7 @@ app.get('/api/stores/:storeId/receipt-template', (req, res) => {
       store_id: storeId,
       header: '{{store_name}}\n{{store_address}}\n{{store_phone}}\n',
       footer:
-        'Thank you for shopping with us!\nTC#: {{tc_number}}\nDate: {{date}}\nCashier: {{cashier_name}}\n',
+        'Thank you for shopping with us!\nTC#: {{tc_number}}\nDate: {{date}}\nCashier: {{cashier_name}}\nType: {{tx_type}}\n',
       options: JSON.stringify({ show_tax_breakdown: true })
     });
   }
@@ -130,8 +331,8 @@ app.get('/api/stores/:storeId/receipt-template', (req, res) => {
   res.json(template);
 });
 
-// Update receipt template for a store
-app.put('/api/stores/:storeId/receipt-template', (req, res) => {
+// Update receipt template for a store (manager/admin)
+app.put('/api/stores/:storeId/receipt-template', requireRole('manager'), (req, res) => {
   const storeId = Number(req.params.storeId);
   const store = getStoreById(storeId);
   if (!store) {
@@ -169,7 +370,6 @@ app.post('/api/transactions', (req, res) => {
   const {
     storeId,
     registerId,
-    cashierName,
     items,
     paymentMethod
   } = req.body || {};
@@ -229,12 +429,14 @@ app.post('/api/transactions', (req, res) => {
 
   const total = subtotal + taxTotal;
   const createdAt = new Date().toISOString();
+  const cashierId = req.user ? req.user.id : null;
+  const cashierName = req.user ? req.user.username : '';
 
   const insertTransaction = db.prepare(
     `
     INSERT INTO transactions
-      (store_id, register_id, cashier_name, subtotal, tax_total, total, payment_method, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      (store_id, register_id, cashier_id, cashier_name, subtotal, tax_total, total, payment_method, type, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'SALE', ?)
   `
   );
 
@@ -258,7 +460,8 @@ app.post('/api/transactions', (req, res) => {
     const info = insertTransaction.run(
       storeId,
       registerId,
-      cashierName || '',
+      cashierId,
+      cashierName,
       subtotal,
       taxTotal,
       total,
@@ -324,8 +527,267 @@ app.post('/api/transactions', (req, res) => {
     const result = txWrapper();
     res.json(result);
   } catch (err) {
-    // In a real system you would log this
     res.status(500).json({ error: 'Failed to create transaction' });
+  }
+});
+
+// Look up a transaction by TC#
+app.get('/api/transactions/by-tc/:tcNumber', (req, res) => {
+  const tcNumber = req.params.tcNumber;
+
+  const tx = db
+    .prepare(
+      `
+      SELECT
+        t.*,
+        s.name AS store_name,
+        s.code AS store_code,
+        r.code AS register_code,
+        r.name AS register_name
+      FROM transactions t
+      JOIN stores s ON s.id = t.store_id
+      JOIN registers r ON r.id = t.register_id
+      WHERE t.tc_number = ?
+    `
+    )
+    .get(tcNumber);
+
+  if (!tx) {
+    return res.status(404).json({ error: 'Transaction not found' });
+  }
+
+  const items = db
+    .prepare(
+      `
+      SELECT
+        ti.*,
+        p.name AS product_name,
+        p.barcode,
+        p.sku
+      FROM transaction_items ti
+      JOIN products p ON p.id = ti.product_id
+      WHERE ti.transaction_id = ?
+    `
+    )
+    .all(tx.id);
+
+  res.json({
+    transaction: tx,
+    items
+  });
+});
+
+// Create a refund transaction referencing an existing sale
+app.post('/api/transactions/:id/refund', (req, res) => {
+  const originalId = Number(req.params.id);
+  if (!originalId) {
+    return res.status(400).json({ error: 'Invalid transaction id' });
+  }
+
+  const { items } = req.body || {};
+  if (!Array.isArray(items) || items.length === 0) {
+    return res.status(400).json({ error: 'items is required and must be non-empty' });
+  }
+
+  const original = db
+    .prepare(
+      `
+      SELECT
+        t.*,
+        s.code AS store_code,
+        r.code AS register_code
+      FROM transactions t
+      JOIN stores s ON s.id = t.store_id
+      JOIN registers r ON r.id = t.register_id
+      WHERE t.id = ?
+    `
+    )
+    .get(originalId);
+
+  if (!original) {
+    return res.status(404).json({ error: 'Original transaction not found' });
+  }
+
+  if (original.type && original.type !== 'SALE') {
+    return res.status(400).json({ error: 'Only SALE transactions can be refunded' });
+  }
+
+  const originalItems = db
+    .prepare(
+      `
+      SELECT
+        ti.*,
+        p.name AS product_name,
+        p.tax_rate
+      FROM transaction_items ti
+      JOIN products p ON p.id = ti.product_id
+      WHERE ti.transaction_id = ?
+    `
+    )
+    .all(originalId);
+
+  if (originalItems.length === 0) {
+    return res.status(400).json({ error: 'Original transaction has no items' });
+  }
+
+  const originalById = new Map();
+  originalItems.forEach((row) => {
+    originalById.set(row.id, row);
+  });
+
+  const refundLines = [];
+  let subtotal = 0;
+  let taxTotal = 0;
+
+  for (const item of items) {
+    const tiId = Number(item.transactionItemId);
+    const qty = Number(item.quantity);
+    if (!tiId || !qty || qty <= 0) {
+      return res.status(400).json({ error: 'Invalid item entry in items array' });
+    }
+
+    const originalItem = originalById.get(tiId);
+    if (!originalItem) {
+      return res.status(400).json({ error: `Invalid transactionItemId: ${tiId}` });
+    }
+
+    if (qty > originalItem.quantity) {
+      return res.status(400).json({
+        error: `Refund quantity for item ${tiId} exceeds original quantity`
+      });
+    }
+
+    const unitPrice = originalItem.unit_price;
+    const perUnitTax =
+      originalItem.quantity !== 0
+        ? originalItem.tax_amount / originalItem.quantity
+        : (unitPrice * originalItem.tax_rate) / 100;
+
+    const lineSubtotal = unitPrice * qty;
+    const lineTax = perUnitTax * qty;
+
+    subtotal += lineSubtotal;
+    taxTotal += lineTax;
+
+    refundLines.push({
+      originalItem,
+      quantity: qty,
+      unitPrice,
+      lineSubtotal,
+      lineTax
+    });
+  }
+
+  if (refundLines.length === 0) {
+    return res.status(400).json({ error: 'No valid items to refund' });
+  }
+
+  const total = -(subtotal + taxTotal); // refund is negative total
+  const createdAt = new Date().toISOString();
+  const cashierId = req.user ? req.user.id : null;
+  const cashierName = req.user ? req.user.username : '';
+
+  const insertTransaction = db.prepare(
+    `
+    INSERT INTO transactions
+      (store_id, register_id, cashier_id, cashier_name, subtotal, tax_total, total, payment_method, type, reference_transaction_id, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'REFUND', ?, ?)
+  `
+  );
+
+  const insertItem = db.prepare(
+    `
+    INSERT INTO transaction_items
+      (transaction_id, product_id, quantity, unit_price, line_total, tax_amount)
+    VALUES (?, ?, ?, ?, ?, ?)
+  `
+  );
+
+  const updateInventory = db.prepare(
+    `
+    UPDATE inventory
+    SET quantity = quantity + ?
+    WHERE store_id = ? AND product_id = ?
+  `
+  );
+
+  const txWrapper = db.transaction(() => {
+    const info = insertTransaction.run(
+      original.store_id,
+      original.register_id,
+      cashierId,
+      cashierName,
+      -subtotal,
+      -taxTotal,
+      total,
+      original.payment_method,
+      originalId,
+      createdAt
+    );
+    const refundId = info.lastInsertRowid;
+
+    const tc = generateTC({
+      storeCode: original.store_code,
+      registerCode: original.register_code,
+      transactionId: refundId,
+      date: new Date(createdAt)
+    });
+
+    db.prepare('UPDATE transactions SET tc_number = ? WHERE id = ?').run(
+      tc,
+      refundId
+    );
+
+    for (const line of refundLines) {
+      const negativeQty = -line.quantity;
+      const negativeLineTotal = -line.lineSubtotal;
+      const negativeTax = -line.lineTax;
+
+      insertItem.run(
+        refundId,
+        line.originalItem.product_id,
+        negativeQty,
+        line.unitPrice,
+        negativeLineTotal,
+        negativeTax
+      );
+
+      updateInventory.run(line.quantity, original.store_id, line.originalItem.product_id);
+    }
+
+    const receiptText = renderTextReceipt(refundId);
+
+    const txRow = db
+      .prepare('SELECT * FROM transactions WHERE id = ?')
+      .get(refundId);
+
+    const txItems = db
+      .prepare(
+        `
+        SELECT
+          ti.*,
+          p.name AS product_name,
+          p.barcode,
+          p.sku
+        FROM transaction_items ti
+        JOIN products p ON p.id = ti.product_id
+        WHERE ti.transaction_id = ?
+      `
+      )
+      .all(refundId);
+
+    return {
+      transaction: txRow,
+      items: txItems,
+      receiptText
+    };
+  });
+
+  try {
+    const result = txWrapper();
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to create refund transaction' });
   }
 });
 
@@ -353,11 +815,6 @@ app.get('/api/transactions/:id/receipt', (req, res) => {
   } catch (err) {
     res.status(500).json({ error: 'Failed to render receipt' });
   }
-});
-
-// Basic health endpoint
-app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok' });
 });
 
 app.listen(PORT, () => {

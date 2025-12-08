@@ -1,6 +1,7 @@
 const Database = require('better-sqlite3');
 const path = require('path');
 const fs = require('fs');
+const bcrypt = require('bcryptjs');
 
 const dbPath = path.join(__dirname, '../data/pos.sqlite');
 const dbDir = path.dirname(dbPath);
@@ -61,19 +62,33 @@ function initDb() {
       FOREIGN KEY (store_id) REFERENCES stores(id)
     );
 
+    CREATE TABLE IF NOT EXISTS users (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      username TEXT NOT NULL UNIQUE,
+      password_hash TEXT NOT NULL,
+      role TEXT NOT NULL,
+      store_id INTEGER,
+      FOREIGN KEY (store_id) REFERENCES stores(id)
+    );
+
     CREATE TABLE IF NOT EXISTS transactions (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       store_id INTEGER NOT NULL,
       register_id INTEGER NOT NULL,
+      cashier_id INTEGER,
       cashier_name TEXT,
       subtotal REAL NOT NULL,
       tax_total REAL NOT NULL,
       total REAL NOT NULL,
       payment_method TEXT NOT NULL,
       tc_number TEXT UNIQUE,
+      type TEXT NOT NULL DEFAULT 'SALE',
+      reference_transaction_id INTEGER,
       created_at TEXT NOT NULL,
       FOREIGN KEY (store_id) REFERENCES stores(id),
-      FOREIGN KEY (register_id) REFERENCES registers(id)
+      FOREIGN KEY (register_id) REFERENCES registers(id),
+      FOREIGN KEY (cashier_id) REFERENCES users(id),
+      FOREIGN KEY (reference_transaction_id) REFERENCES transactions(id)
     );
 
     CREATE TABLE IF NOT EXISTS transaction_items (
@@ -88,6 +103,23 @@ function initDb() {
       FOREIGN KEY (product_id) REFERENCES products(id)
     );
   `);
+
+  // In case the database was created with an older schema, try to add missing columns.
+  try {
+    db.exec(`ALTER TABLE transactions ADD COLUMN type TEXT NOT NULL DEFAULT 'SALE'`);
+  } catch (err) {
+    // ignore if column already exists
+  }
+  try {
+    db.exec(`ALTER TABLE transactions ADD COLUMN reference_transaction_id INTEGER`);
+  } catch (err) {
+    // ignore if column already exists
+  }
+  try {
+    db.exec(`ALTER TABLE transactions ADD COLUMN cashier_id INTEGER`);
+  } catch (err) {
+    // ignore if column already exists
+  }
 
   seedIfEmpty();
 }
@@ -176,6 +208,7 @@ function seedIfEmpty() {
 TC#: {{tc_number}}
 Date: {{date}}
 Cashier: {{cashier_name}}
+Type: {{tx_type}}
 `;
 
   const options = JSON.stringify({
@@ -183,6 +216,21 @@ Cashier: {{cashier_name}}
   });
 
   insertTemplate.run(storeId, headerTemplate, footerTemplate, options);
+
+  const insertUser = db.prepare(
+    'INSERT INTO users (username, password_hash, role, store_id) VALUES (?, ?, ?, ?)'
+  );
+
+  const adminPassword = bcrypt.hashSync('admin123', 10);
+  const managerPassword = bcrypt.hashSync('manager123', 10);
+  const cashierPassword = bcrypt.hashSync('cashier123', 10);
+
+  // Global admin (no specific store)
+  insertUser.run('admin', adminPassword, 'admin', null);
+
+  // Store-level manager and cashier
+  insertUser.run('manager', managerPassword, 'manager', storeId);
+  insertUser.run('cashier', cashierPassword, 'cashier', storeId);
 }
 
 module.exports = {

@@ -4,65 +4,115 @@ import Barcode from 'react-barcode';
 const API_BASE = '/api';
 
 function App() {
-  const [cashierName, setCashierName] = useState('');
+  const [auth, setAuth] = useState(null); // { token, user }
   const [store, setStore] = useState(null);
   const [register, setRegister] = useState(null);
 
-  if (!cashierName) {
-    return <LoginScreen onLogin={setCashierName} />;
+  const handleLogout = () => {
+    setAuth(null);
+    setStore(null);
+    setRegister(null);
+  };
+
+  if (!auth) {
+    return <LoginScreen onLoggedIn={setAuth} />;
   }
 
   if (!store || !register) {
     return (
       <StoreAndRegisterSelector
-        cashierName={cashierName}
+        token={auth.token}
+        user={auth.user}
         onSelected={(s, r) => {
           setStore(s);
           setRegister(r);
         }}
+        onLogout={handleLogout}
       />
     );
   }
 
   return (
-    <POSPage
-      cashierName={cashierName}
+    <POSShell
+      token={auth.token}
+      user={auth.user}
       store={store}
       register={register}
-      onReset={() => {
+      onChangeStore={() => {
         setStore(null);
         setRegister(null);
       }}
+      onLogout={handleLogout}
     />
   );
 }
 
-function LoginScreen({ onLogin }) {
-  const [name, setName] = useState('');
+function LoginScreen({ onLoggedIn }) {
+  const [username, setUsername] = useState('cashier');
+  const [password, setPassword] = useState('cashier123');
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    const trimmed = name.trim();
-    if (!trimmed) return;
-    onLogin(trimmed);
+    setError('');
+    setSubmitting(true);
+
+    try {
+      const res = await fetch(`${API_BASE}/auth/login`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ username: username.trim(), password })
+      });
+
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        setError(body.error || 'Login failed');
+        return;
+      }
+
+      const data = await res.json();
+      onLoggedIn({ token: data.token, user: data.user });
+    } catch (err) {
+      setError('Login failed');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
     <div className="app-container">
       <div className="panel">
         <h1>POS Login</h1>
+        <p className="subtext">
+          Demo accounts: <code>admin/admin123</code>, <code>manager/manager123</code>,{' '}
+          <code>cashier/cashier123</code>
+        </p>
+        {error && <div className="error">{error}</div>}
         <form onSubmit={handleSubmit} className="form">
           <label>
-            Cashier name
+            Username
             <input
               type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Enter your name"
+              autoFocus
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              placeholder="Username"
             />
           </label>
-          <button type="submit" className="primary">
-            Continue
+          <label>
+            Password
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Password"
+            />
+          </label>
+          <button type="submit" className="primary" disabled={submitting}>
+            {submitting ? 'Signing in...' : 'Sign in'}
           </button>
         </form>
       </div>
@@ -70,7 +120,7 @@ function LoginScreen({ onLogin }) {
   );
 }
 
-function StoreAndRegisterSelector({ cashierName, onSelected }) {
+function StoreAndRegisterSelector({ token, user, onSelected, onLogout }) {
   const [stores, setStores] = useState([]);
   const [selectedStoreId, setSelectedStoreId] = useState('');
   const [registers, setRegisters] = useState([]);
@@ -83,11 +133,19 @@ function StoreAndRegisterSelector({ cashierName, onSelected }) {
     async function fetchStores() {
       try {
         setLoadingStores(true);
-        const res = await fetch(`${API_BASE}/stores`);
+        const res = await fetch(`${API_BASE}/stores`, {
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        });
         const data = await res.json();
-        setStores(data);
-        if (data.length > 0) {
-          setSelectedStoreId(String(data[0].id));
+        let availableStores = data;
+        if (user.storeId) {
+          availableStores = data.filter((s) => s.id === user.storeId);
+        }
+        setStores(availableStores);
+        if (availableStores.length > 0) {
+          setSelectedStoreId(String(availableStores[0].id));
         }
       } catch (err) {
         setError('Failed to load stores');
@@ -96,7 +154,7 @@ function StoreAndRegisterSelector({ cashierName, onSelected }) {
       }
     }
     fetchStores();
-  }, []);
+  }, [token, user.storeId]);
 
   useEffect(() => {
     async function fetchRegisters(storeId) {
@@ -104,7 +162,11 @@ function StoreAndRegisterSelector({ cashierName, onSelected }) {
       try {
         setLoadingRegisters(true);
         const params = new URLSearchParams({ storeId: String(storeId) });
-        const res = await fetch(`${API_BASE}/registers?` + params.toString());
+        const res = await fetch(`${API_BASE}/registers?` + params.toString(), {
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        });
         const data = await res.json();
         setRegisters(data);
         if (data.length > 0) {
@@ -120,7 +182,7 @@ function StoreAndRegisterSelector({ cashierName, onSelected }) {
     if (selectedStoreId) {
       fetchRegisters(selectedStoreId);
     }
-  }, [selectedStoreId]);
+  }, [selectedStoreId, token]);
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -134,7 +196,9 @@ function StoreAndRegisterSelector({ cashierName, onSelected }) {
     <div className="app-container">
       <div className="panel">
         <h1>Select Store &amp; Register</h1>
-        <p>Logged in as: <strong>{cashierName}</strong></p>
+        <p>
+          Logged in as: <strong>{user.username}</strong> ({user.role})
+        </p>
         {error && <div className="error">{error}</div>}
         <form onSubmit={handleSubmit} className="form">
           <label>
@@ -173,21 +237,106 @@ function StoreAndRegisterSelector({ cashierName, onSelected }) {
             )}
           </label>
 
-          <button type="submit" className="primary">
-            Continue to POS
-          </button>
+          <div className="store-actions">
+            <button type="submit" className="primary">
+              Continue to POS
+            </button>
+            <button type="button" onClick={onLogout}>
+              Logout
+            </button>
+          </div>
         </form>
       </div>
     </div>
   );
 }
 
-function POSPage({ cashierName, store, register, onReset }) {
+function POSShell({ token, user, store, register, onChangeStore, onLogout }) {
+  const [mode, setMode] = useState('sale'); // 'sale' | 'return' | 'inventory'
+  const [lastTx, setLastTx] = useState(null); // { transaction, receiptText }
+
+  const canManageInventory = user.role === 'manager' || user.role === 'admin';
+
+  return (
+    <div className="app-container pos-layout">
+      <header className="pos-header">
+        <div>
+          <h1>POS</h1>
+          <div className="pos-header-meta">
+            <span>
+              Store: {store.code} - {store.name}
+            </span>
+            <span>
+              Register: {register.code} - {register.name}
+            </span>
+          </div>
+        </div>
+        <div className="pos-header-right">
+          <div>
+            User: <strong>{user.username}</strong> ({user.role})
+          </div>
+          <button onClick={onChangeStore}>Change store/register</button>
+          <button onClick={onLogout}>Logout</button>
+        </div>
+      </header>
+
+      <div className="pos-nav">
+        <button
+          type="button"
+          className={mode === 'sale' ? 'nav-tab active' : 'nav-tab'}
+          onClick={() => setMode('sale')}
+        >
+          Sale
+        </button>
+        <button
+          type="button"
+          className={mode === 'return' ? 'nav-tab active' : 'nav-tab'}
+          onClick={() => setMode('return')}
+        >
+          Return / Refund
+        </button>
+        {canManageInventory && (
+          <button
+            type="button"
+            className={mode === 'inventory' ? 'nav-tab active' : 'nav-tab'}
+            onClick={() => setMode('inventory')}
+          >
+            Inventory
+          </button>
+        )}
+      </div>
+
+      {mode === 'sale' && (
+        <SalePOSPage
+          token={token}
+          user={user}
+          store={store}
+          register={register}
+          lastTx={lastTx}
+          setLastTx={setLastTx}
+        />
+      )}
+
+      {mode === 'return' && (
+        <ReturnPage
+          token={token}
+          lastTx={lastTx}
+          setLastTx={setLastTx}
+        />
+      )}
+
+      {mode === 'inventory' && canManageInventory && (
+        <InventoryPage token={token} store={store} />
+      )}
+    </div>
+  );
+}
+
+function SalePOSPage({ token, user, store, register, lastTx, setLastTx }) {
   const [barcodeInput, setBarcodeInput] = useState('');
   const [cartItems, setCartItems] = useState([]);
   const [paymentMethod, setPaymentMethod] = useState('cash');
   const [submitting, setSubmitting] = useState(false);
-  const [transactionResult, setTransactionResult] = useState(null);
   const [error, setError] = useState('');
   const [inventorySnapshot, setInventorySnapshot] = useState([]);
 
@@ -195,7 +344,11 @@ function POSPage({ cashierName, store, register, onReset }) {
     async function loadInventory() {
       try {
         const params = new URLSearchParams({ storeId: String(store.id) });
-        const res = await fetch(`${API_BASE}/inventory?` + params.toString());
+        const res = await fetch(`${API_BASE}/inventory?` + params.toString(), {
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        });
         const data = await res.json();
         setInventorySnapshot(data);
       } catch (err) {
@@ -203,7 +356,7 @@ function POSPage({ cashierName, store, register, onReset }) {
       }
     }
     loadInventory();
-  }, [store.id]);
+  }, [store.id, token]);
 
   const totals = useMemo(() => {
     let subtotal = 0;
@@ -260,11 +413,25 @@ function POSPage({ cashierName, store, register, onReset }) {
     setBarcodeInput('');
 
     try {
-      const res = await fetch(`${API_BASE}/products/barcode/${encodeURIComponent(input)}`);
+      const res = await fetch(
+        `${API_BASE}/products/barcode/${encodeURIComponent(input)}`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        }
+      );
       if (res.status === 404) {
         // fallback: search by name or SKU
         const params = new URLSearchParams({ search: input });
-        const searchRes = await fetch(`${API_BASE}/products?` + params.toString());
+        const searchRes = await fetch(
+          `${API_BASE}/products?` + params.toString(),
+          {
+            headers: {
+              Authorization: `Bearer ${token}`
+            }
+          }
+        );
         const results = await searchRes.json();
         if (!Array.isArray(results) || results.length === 0) {
           setError('No matching product found');
@@ -304,13 +471,12 @@ function POSPage({ cashierName, store, register, onReset }) {
     }
     setSubmitting(true);
     setError('');
-    setTransactionResult(null);
+    setLastTx(null);
 
     try {
       const payload = {
         storeId: store.id,
         registerId: register.id,
-        cashierName,
         paymentMethod,
         items: cartItems.map((ci) => ({
           productId: ci.productId,
@@ -321,7 +487,8 @@ function POSPage({ cashierName, store, register, onReset }) {
       const res = await fetch(`${API_BASE}/transactions`, {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
         },
         body: JSON.stringify(payload)
       });
@@ -333,7 +500,7 @@ function POSPage({ cashierName, store, register, onReset }) {
       }
 
       const data = await res.json();
-      setTransactionResult(data);
+      setLastTx(data);
       setCartItems([]);
     } catch (err) {
       setError('Failed to complete transaction');
@@ -343,31 +510,13 @@ function POSPage({ cashierName, store, register, onReset }) {
   };
 
   const handleNewSale = () => {
-    setTransactionResult(null);
+    setLastTx(null);
     setCartItems([]);
     setError('');
   };
 
   return (
-    <div className="app-container pos-layout">
-      <header className="pos-header">
-        <div>
-          <h1>POS</h1>
-          <div className="pos-header-meta">
-            <span>
-              Store: {store.code} - {store.name}
-            </span>
-            <span>
-              Register: {register.code} - {register.name}
-            </span>
-          </div>
-        </div>
-        <div className="pos-header-right">
-          <div>Cashier: <strong>{cashierName}</strong></div>
-          <button onClick={onReset}>Change store/register</button>
-        </div>
-      </header>
-
+    <>
       <main className="pos-main">
         <section className="pos-left">
           <form onSubmit={handleScan} className="scan-form">
@@ -492,22 +641,539 @@ function POSPage({ cashierName, store, register, onReset }) {
               {submitting ? 'Processing...' : 'Checkout'}
             </button>
 
-            {transactionResult && (
+            {lastTx && (
               <button type="button" onClick={handleNewSale}>
                 New Sale
               </button>
             )}
           </div>
 
-          {transactionResult && (
+          {lastTx && (
             <ReceiptPanel
-              transaction={transactionResult.transaction}
-              receiptText={transactionResult.receiptText}
+              transaction={lastTx.transaction}
+              receiptText={lastTx.receiptText}
             />
           )}
         </section>
       </main>
-    </div>
+    </>
+  );
+}
+
+function ReturnPage({ token, lastTx, setLastTx }) {
+  const [tcInput, setTcInput] = useState('');
+  const [lookupError, setLookupError] = useState('');
+  const [originalTx, setOriginalTx] = useState(null);
+  const [items, setItems] = useState([]); // { id, name, sku, barcode, purchasedQty, refundQty }
+  const [submitting, setSubmitting] = useState(false);
+  const [refundError, setRefundError] = useState('');
+
+  const loadByTc = async (e) => {
+    e.preventDefault();
+    setLookupError('');
+    setRefundError('');
+    setLastTx(null);
+
+    const tc = tcInput.trim();
+    if (!tc) return;
+
+    try {
+      const res = await fetch(
+        `${API_BASE}/transactions/by-tc/${encodeURIComponent(tc)}`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        }
+      );
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        setLookupError(body.error || 'Transaction not found');
+        setOriginalTx(null);
+        setItems([]);
+        return;
+      }
+
+      const data = await res.json();
+      setOriginalTx(data.transaction);
+      setItems(
+        data.items.map((it) => ({
+          id: it.id,
+          productId: it.product_id,
+          name: it.product_name,
+          sku: it.sku,
+          barcode: it.barcode,
+          purchasedQty: Math.abs(it.quantity),
+          refundQty: Math.abs(it.quantity)
+        }))
+      );
+    } catch (err) {
+      setLookupError('Failed to look up transaction');
+      setOriginalTx(null);
+      setItems([]);
+    }
+  };
+
+  const updateRefundQty = (id, delta) => {
+    setItems((current) =>
+      current
+        .map((it) => {
+          if (it.id !== id) return it;
+          const next = Math.max(0, Math.min(it.purchasedQty, it.refundQty + delta));
+          return { ...it, refundQty: next };
+        })
+        .filter((it) => it.purchasedQty > 0)
+    );
+  };
+
+  const handleProcessRefund = async () => {
+    if (!originalTx) return;
+    const selected = items.filter((it) => it.refundQty > 0);
+    if (selected.length === 0) {
+      setRefundError('No items selected for refund');
+      return;
+    }
+
+    setSubmitting(true);
+    setRefundError('');
+    setLastTx(null);
+
+    try {
+      const payload = {
+        items: selected.map((it) => ({
+          transactionItemId: it.id,
+          quantity: it.refundQty
+        }))
+      };
+
+      const res = await fetch(
+        `${API_BASE}/transactions/${originalTx.id}/refund`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify(payload)
+        }
+      );
+
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        setRefundError(body.error || 'Failed to process refund');
+        return;
+      }
+
+      const data = await res.json();
+      setLastTx(data);
+    } catch (err) {
+      setRefundError('Failed to process refund');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <>
+      <main className="pos-main">
+        <section className="pos-left">
+          <form onSubmit={loadByTc} className="scan-form">
+            <label>
+              Enter or scan TC#
+              <input
+                type="text"
+                value={tcInput}
+                onChange={(e) => setTcInput(e.target.value)}
+                placeholder="Scan TC# barcode or type TC#"
+                autoFocus
+              />
+            </label>
+            <button type="submit">Load Transaction</button>
+          </form>
+          {lookupError && <div className="error">{lookupError}</div>}
+
+          <div className="cart">
+            <h2>Original Items</h2>
+            {!originalTx ? (
+              <div className="empty">No transaction loaded</div>
+            ) : items.length === 0 ? (
+              <div className="empty">No items to refund</div>
+            ) : (
+              <table className="cart-table">
+                <thead>
+                  <tr>
+                    <th>Item</th>
+                    <th>Purchased</th>
+                    <th>Refund Qty</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {items.map((it) => (
+                    <tr key={it.id}>
+                      <td>
+                        <div>{it.name}</div>
+                        <div className="subtext">
+                          SKU: {it.sku} | Barcode: {it.barcode || '—'}
+                        </div>
+                      </td>
+                      <td>{it.purchasedQty}</td>
+                      <td className="qty-cell">
+                        <button
+                          type="button"
+                          onClick={() => updateRefundQty(it.id, -1)}
+                        >
+                          -
+                        </button>
+                        <span>{it.refundQty}</span>
+                        <button
+                          type="button"
+                          onClick={() => updateRefundQty(it.id, 1)}
+                        >
+                          +
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </section>
+
+        <section className="pos-right">
+          <div className="totals-panel">
+            <h2>Refund</h2>
+            {originalTx ? (
+              <div className="subtext">
+                Refunding from TC#: <strong>{originalTx.tc_number}</strong>
+              </div>
+            ) : (
+              <div className="subtext">Load a transaction by TC# to start a refund.</div>
+            )}
+
+            <button
+              type="button"
+              className="primary"
+              disabled={submitting || !originalTx}
+              onClick={handleProcessRefund}
+            >
+              {submitting ? 'Processing refund...' : 'Process Refund'}
+            </button>
+
+            {refundError && <div className="error">{refundError}</div>}
+          </div>
+
+          {lastTx && (
+            <ReceiptPanel
+              transaction={lastTx.transaction}
+              receiptText={lastTx.receiptText}
+            />
+          )}
+        </section>
+      </main>
+    </>
+  );
+}
+
+function InventoryPage({ token, store }) {
+  const [inventory, setInventory] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [editProduct, setEditProduct] = useState(null); // product/inventory row
+  const [form, setForm] = useState({
+    sku: '',
+    barcode: '',
+    name: '',
+    category: '',
+    price: '',
+    tax_rate: '',
+    quantity: ''
+  });
+  const [saving, setSaving] = useState(false);
+  const [creating, setCreating] = useState(false);
+
+  const loadInventory = async () => {
+    try {
+      setLoading(true);
+      const params = new URLSearchParams({ storeId: String(store.id) });
+      const res = await fetch(`${API_BASE}/inventory?` + params.toString(), {
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      });
+      const data = await res.json();
+      setInventory(data);
+    } catch (err) {
+      setError('Failed to load inventory');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadInventory();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [store.id, token]);
+
+  const startCreate = () => {
+    setEditProduct(null);
+    setForm({
+      sku: '',
+      barcode: '',
+      name: '',
+      category: '',
+      price: '',
+      tax_rate: '',
+      quantity: ''
+    });
+    setCreating(true);
+  };
+
+  const startEdit = (row) => {
+    setCreating(false);
+    setEditProduct(row);
+    setForm({
+      sku: row.sku || '',
+      barcode: row.barcode || '',
+      name: row.name || '',
+      category: row.category || '',
+      price: String(row.price ?? ''),
+      tax_rate: String(row.tax_rate ?? ''),
+      quantity: String(row.quantity ?? '')
+    });
+  };
+
+  const handleFormChange = (field, value) => {
+    setForm((f) => ({ ...f, [field]: value }));
+  };
+
+  const handleSave = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    setError('');
+
+    try {
+      if (creating) {
+        const payload = {
+          sku: form.sku.trim(),
+          barcode: form.barcode.trim() || null,
+          name: form.name.trim(),
+          category: form.category.trim() || null,
+          price: parseFloat(form.price),
+          tax_rate: parseFloat(form.tax_rate),
+          storeId: store.id,
+          quantity: parseFloat(form.quantity || '0')
+        };
+
+        const res = await fetch(`${API_BASE}/products`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify(payload)
+        });
+
+        if (!res.ok) {
+          const body = await res.json().catch(() => ({}));
+          setError(body.error || 'Failed to create product');
+          return;
+        }
+      } else if (editProduct) {
+        const productPayload = {
+          sku: form.sku.trim(),
+          barcode: form.barcode.trim() || null,
+          name: form.name.trim(),
+          category: form.category.trim() || null,
+          price: parseFloat(form.price),
+          tax_rate: parseFloat(form.tax_rate)
+        };
+
+        const resProd = await fetch(
+          `${API_BASE}/products/${editProduct.product_id}`,
+          {
+            method: 'PUT',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`
+            },
+            body: JSON.stringify(productPayload)
+          }
+        );
+
+        if (!resProd.ok) {
+          const body = await resProd.json().catch(() => ({}));
+          setError(body.error || 'Failed to update product');
+          return;
+        }
+
+        const invPayload = {
+          storeId: store.id,
+          productId: editProduct.product_id,
+          quantity: parseFloat(form.quantity || '0')
+        };
+
+        const resInv = await fetch(`${API_BASE}/inventory/set`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify(invPayload)
+        });
+
+        if (!resInv.ok) {
+          const body = await resInv.json().catch(() => ({}));
+          setError(body.error || 'Failed to update inventory');
+          return;
+        }
+      }
+
+      await loadInventory();
+      setEditProduct(null);
+      setCreating(false);
+    } catch (err) {
+      setError('Failed to save changes');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <main className="pos-main">
+      <section className="pos-left">
+        <div className="inventory-header">
+          <h2>Inventory – {store.name}</h2>
+          <button type="button" onClick={startCreate}>
+            + Add Product
+          </button>
+        </div>
+        {loading ? (
+          <div>Loading inventory...</div>
+        ) : inventory.length === 0 ? (
+          <div className="empty">No products in inventory.</div>
+        ) : (
+          <table className="cart-table">
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th>SKU</th>
+                <th>Barcode</th>
+                <th>Price</th>
+                <th>Tax %</th>
+                <th>Qty</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {inventory.map((row) => (
+                <tr key={row.product_id}>
+                  <td>{row.name}</td>
+                  <td>{row.sku}</td>
+                  <td>{row.barcode || '—'}</td>
+                  <td>{row.price.toFixed(2)}</td>
+                  <td>{row.tax_rate.toFixed(2)}</td>
+                  <td>{row.quantity}</td>
+                  <td>
+                    <button
+                      type="button"
+                      className="link-button"
+                      onClick={() => startEdit(row)}
+                    >
+                      Edit
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        {error && <div className="error">{error}</div>}
+      </section>
+
+      <section className="pos-right">
+        <div className="totals-panel">
+          <h2>{creating ? 'Add Product' : editProduct ? 'Edit Product' : 'Details'}</h2>
+          {(creating || editProduct) && (
+            <form className="form" onSubmit={handleSave}>
+              <label>
+                Name
+                <input
+                  type="text"
+                  value={form.name}
+                  onChange={(e) => handleFormChange('name', e.target.value)}
+                  required
+                />
+              </label>
+              <label>
+                SKU
+                <input
+                  type="text"
+                  value={form.sku}
+                  onChange={(e) => handleFormChange('sku', e.target.value)}
+                  required
+                />
+              </label>
+              <label>
+                Barcode
+                <input
+                  type="text"
+                  value={form.barcode}
+                  onChange={(e) => handleFormChange('barcode', e.target.value)}
+                />
+              </label>
+              <label>
+                Category
+                <input
+                  type="text"
+                  value={form.category}
+                  onChange={(e) => handleFormChange('category', e.target.value)}
+                />
+              </label>
+              <label>
+                Price
+                <input
+                  type="number"
+                  step="0.01"
+                  value={form.price}
+                  onChange={(e) => handleFormChange('price', e.target.value)}
+                  required
+                />
+              </label>
+              <label>
+                Tax rate (%)
+                <input
+                  type="number"
+                  step="0.01"
+                  value={form.tax_rate}
+                  onChange={(e) => handleFormChange('tax_rate', e.target.value)}
+                  required
+                />
+              </label>
+              <label>
+                Quantity (for this store)
+                <input
+                  type="number"
+                  step="0.01"
+                  value={form.quantity}
+                  onChange={(e) => handleFormChange('quantity', e.target.value)}
+                />
+              </label>
+
+              <button type="submit" className="primary" disabled={saving}>
+                {saving ? 'Saving...' : 'Save'}
+              </button>
+            </form>
+          )}
+          {!creating && !editProduct && (
+            <p className="subtext">
+              Select a product from the left to edit details and quantity, or click
+              &quot;Add Product&quot; to create a new one.
+            </p>
+          )}
+        </div>
+      </section>
+    </main>
   );
 }
 

@@ -73,6 +73,11 @@ button:disabled {
   font-size: 13px;
 }
 
+.subtext {
+  font-size: 12px;
+  color: #6b7280;
+}
+
 .app-container.pos-layout {
   align-items: stretch;
   justify-content: stretch;
@@ -112,12 +117,33 @@ button:disabled {
   font-size: 14px;
 }
 
+.pos-nav {
+  display: flex;
+  gap: 4px;
+  padding: 8px 16px 0;
+  background: #111827;
+}
+
+.nav-tab {
+  border-radius: 999px;
+  padding: 6px 14px;
+  border: none;
+  background: #1f2937;
+  color: #e5e7eb;
+  font-size: 13px;
+}
+
+.nav-tab.active {
+  background: #f9fafb;
+  color: #111827;
+}
+
 .pos-main {
   display: grid;
   grid-template-columns: 2fr 1.1fr;
   gap: 16px;
   padding: 16px;
-  height: calc(100vh - 64px);
+  height: calc(100vh - 96px);
   box-sizing: border-box;
 }
 
@@ -205,11 +231,6 @@ button:disabled {
   color: #6b7280;
 }
 
-.subtext {
-  font-size: 11px;
-  color: #6b7280;
-}
-
 .link-button {
   background: transparent;
   border: none;
@@ -281,6 +302,19 @@ button:disabled {
   justify-content: center;
   padding: 4px 0;
   background: #ffffff;
+}
+
+.store-actions {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 12px;
+}
+
+.inventory-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
 }
 
 @media (max-width: 900px) {
