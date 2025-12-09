@@ -16,8 +16,10 @@ This is a functional POS + Inventory system with:
 - **Inventory management UI** (create/edit products, adjust quantities)
 - **User management UI** (admin-only)
 - **Reporting** (sales by day, cashier, product, and category, per store, date range)
-- **Receipt designer UI** (manager/admin)
+- **Receipt designer UI** (manager/admin, with presets and SALE/REFUND preview)
 - Optional **local print agent** service for talking to real receipt printers
+  - Auto-print on sale and refund from the backend
+  - Manual print from the POS UI
 
 ## Structure
 
@@ -252,15 +254,72 @@ The receipt body (items + totals) is rendered server-side and is not template-dr
 
 ---
 
+### Local print agent and auto-printing
+
+There is a small separate project in `print-agent/`:
+
+- Listens on `http://localhost:9100` by default.
+- Exposes:
+  - `POST /print/transaction` – expects `{ "transactionId": 123 }`
+  - `POST /print/raw` – expects `{ "text": "..." }`
+- Fetches rendered receipt text from the main POS API and prints it to stdout.
+  - You can replace the stdout logic with ESC/POS printer code.
+
+Run it:
+
+```bash
+cd print-agent
+npm install
+export POS_API_BASE=http://localhost:4000
+export POS_API_TOKEN="<JWT from /api/auth/login>"  # e.g. admin token
+npm start
+```
+
+#### Auto-print from backend
+
+The backend can call the print agent automatically on each SALE or REFUND.
+
+Configure the POS backend with:
+
+```bash
+cd server
+export PRINT_AGENT_BASE=http://localhost:9100
+npm run dev
+```
+
+When `PRINT_AGENT_BASE` is set:
+
+- After each successful `POST /api/transactions` (SALE), the server calls:
+
+  - `POST ${PRINT_AGENT_BASE}/print/transaction` with `{ transactionId }`
+
+- After each successful `POST /api/transactions/:id/refund` (REFUND), it does the same.
+
+This is best-effort (fire-and-forget): failures are logged but do not block the POS response.
+
+#### Print from the POS UI
+
+On the POS receipt panel (Sale or Return tab) there is a **Print** button:
+
+- Frontend calls:
+
+  ```http
+  POST /print/transaction  # proxied by Vite to the print agent
+  {
+    "transactionId": <current receipt transaction id>
+  }
+  ```
+
+- The result shows either an error or a “Sent to local print agent.” hint.
+
 ### Notes
 
 - Payments are simulated (`cash`, `card`, `other`).
-- No hardware integration yet (receipt printers, dedicated scanners), but the TC# barcode is ready to be used with scanners.
+- The TC# barcode can be scanned with typical USB barcode scanners (keyboard wedge).
 - TC# format: `YYYYMMDD-STORECODE-REGCODE-HHMM-SEQ`, where `SEQ` is the transaction ID.
 
 You can extend this with:
 
 - More detailed inventory operations (receiving, purchase orders, shrinkage)
-- User management UI (create/delete users, assign roles)
 - Hardware integrations (ESC/POS printers, integrated payment terminals)
-- Reporting (sales by store/cashier/category, daily Z-reports)
+- Additional reporting (e.g., daily Z-reports, hourly breakdowns)

@@ -8,6 +8,7 @@ const { handleLogin, authMiddleware, requireRole } = require('./auth');
 
 const app = express();
 const PORT = process.env.PORT || 4000;
+const PRINT_AGENT_BASE = process.env.PRINT_AGENT_BASE || null;
 
 initDb();
 
@@ -16,6 +17,26 @@ app.use(express.json());
 
 function getStoreById(storeId) {
   return db.prepare('SELECT * FROM stores WHERE id = ?').get(storeId);
+}
+
+function sendToPrintAgent(transactionId) {
+  if (!PRINT_AGENT_BASE || !transactionId) {
+    return;
+  }
+
+  // Fire-and-forget: do not await, avoid delaying API responses
+  (async () => {
+    try {
+      await fetch(`${PRINT_AGENT_BASE}/print/transaction`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ transactionId })
+      });
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error('Print agent error:', err);
+    }
+  })();
 }
 
 function getRegisterById(registerId) {
@@ -721,6 +742,8 @@ app.post('/api/transactions', (req, res) => {
 
   try {
     const result = txWrapper();
+    // Best-effort auto-print via local/remote print agent
+    sendToPrintAgent(result.transaction.id);
     res.json(result);
   } catch (err) {
     res.status(500).json({ error: 'Failed to create transaction' });
@@ -995,6 +1018,8 @@ app.post('/api/transactions/:id/refund', (req, res) => {
 
   try {
     const result = txWrapper();
+    // Best-effort auto-print via local/remote print agent
+    sendToPrintAgent(result.transaction.id);
     res.json(result);
   } catch (err) {
     res.status(500).json({ error: 'Failed to create refund transaction' });
